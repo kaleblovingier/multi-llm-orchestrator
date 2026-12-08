@@ -1,0 +1,1 @@
+"""Qwen thin client package."""

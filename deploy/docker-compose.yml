@@ -1,0 +1,37 @@
+# Optional: run the hub + Caddy on the VPS. Put a real .env at the repo root.
+services:
+  hub:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      DB_PATH: /data/blackboard.db
+      HUB_HOST: 0.0.0.0
+      HUB_PORT: 8000
+    volumes:
+      - hub-data:/data
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      HUB_DOMAIN: ${HUB_DOMAIN:-hub.example.com}
+    volumes:
+      - ./Caddyfile.docker:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - hub
+
+volumes:
+  hub-data:
+  caddy-data:
+  caddy-config:

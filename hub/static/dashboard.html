@@ -1,0 +1,4687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Multi-LLM Orchestrator — Control Center</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --surface: #111a2e;
+      --surface-alt: #0d1526;
+      --surface-card: #162036;
+      --border: #24324d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-fg: #082f49;
+      --ok-bg: #064e3b;
+      --ok-fg: #6ee7b7;
+      --warn-bg: #78350f;
+      --warn-fg: #fcd34d;
+      --err-bg: #7f1d1d;
+      --err-fg: #fca5a5;
+      --open-bg: #1e3a8a;
+      --open-fg: #93c5fd;
+      --claimed-bg: #78350f;
+      --claimed-fg: #fde68a;
+      --done-bg: #064e3b;
+      --done-fg: #6ee7b7;
+      --failed-bg: #7f1d1d;
+      --failed-fg: #fca5a5;
+      --canceled-bg: #334155;
+      --canceled-fg: #cbd5e1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 18px 16px 40px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    h2 {
+      font-size: 1.02rem;
+      margin: 0 0 10px;
+    }
+    h3 {
+      font-size: 0.92rem;
+      margin: 0 0 8px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-card);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: transparent; }
+    .badge-err { background: var(--err-bg); color: var(--err-fg); border-color: transparent; }
+    .badge-open { background: var(--open-bg); color: var(--open-fg); border-color: transparent; }
+    .badge-claimed { background: var(--claimed-bg); color: var(--claimed-fg); border-color: transparent; }
+    .badge-done { background: var(--done-bg); color: var(--done-fg); border-color: transparent; }
+    .badge-failed { background: var(--failed-bg); color: var(--failed-fg); border-color: transparent; }
+    .badge-canceled { background: var(--canceled-bg); color: var(--canceled-fg); border-color: transparent; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .auth-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .auth-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      flex: 1;
+    }
+    input[type="password"],
+    input[type="text"],
+    input[type="number"],
+    textarea,
+    select {
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+    input[type="password"] {
+      flex: 1;
+      min-width: 210px;
+      max-width: 360px;
+    }
+    button {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: var(--surface-card);
+      color: var(--text);
+    }
+    button.btn-danger {
+      background: var(--err-bg);
+      color: var(--err-fg);
+      border-color: transparent;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .banner {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+    }
+    .banner-err { background: var(--err-bg); color: var(--err-fg); border-color: transparent; }
+    .banner-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
+
+    /* Health strip */
+    .health-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .health-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .health-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .health-val {
+      font-size: 0.88rem;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: transparent;
+    }
+
+    /* Team cards */
+    .agents-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .agent-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .agent-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .model-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .model-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .model-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .model-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .model-stats-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .model-task-link {
+      font-size: 0.82rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      font-weight: 500;
+    }
+    .model-task-link.idle {
+      cursor: default;
+      color: var(--muted);
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+
+    /* Usage bar */
+    .usage-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 110px;
+    }
+    .usage-bar {
+      width: 100%;
+      max-width: 140px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .usage-fill { height: 100%; }
+    .usage-ok { background: var(--ok-fg); }
+    .usage-warn { background: var(--warn-fg); }
+    .usage-err { background: var(--err-fg); }
+
+    /* Kanban */
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .panel-head h2 { margin: 0; }
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .kanban {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(210px, 1fr));
+      gap: 10px;
+      align-items: start;
+      overflow-x: auto;
+    }
+    @media (max-width: 1180px) {
+      .kanban { grid-template-columns: repeat(3, minmax(200px, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .kanban { grid-template-columns: 1fr; }
+    }
+    .kanban-col {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      min-height: 160px;
+      max-height: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .kanban-col-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kanban-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+    .task-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .task-card:hover { border-color: var(--accent); }
+    .task-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .task-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.78rem;
+    }
+    .task-card-title {
+      font-size: 0.86rem;
+      font-weight: 600;
+      word-break: break-word;
+    }
+    .task-card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    /* Detail & Routing Explainer */
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 8px 14px;
+      margin-bottom: 12px;
+      font-size: 0.86rem;
+    }
+    .detail-label {
+      color: var(--muted);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 2px;
+    }
+    .detail-pre {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.84rem;
+      margin: 4px 0 12px;
+      max-height: 260px;
+      overflow: auto;
+    }
+    .rate-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 280px;
+    }
+    .rate-buttons {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .rate-btn {
+      padding: 4px 9px;
+      font-size: 0.8rem;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .rate-btn.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: transparent;
+    }
+    .rate-note { width: 100%; }
+    .rate-msg { font-size: 0.78rem; }
+    .rate-msg-ok { color: var(--ok-fg); }
+    .rate-msg-err { color: var(--err-fg); }
+    .explainer-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin: 6px 0 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .explainer-row-winner {
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .explainer-row-ineligible {
+      opacity: 0.8;
+    }
+    .explainer-note {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .model-unavail-reason {
+      font-size: 0.78rem;
+      color: var(--warn-fg);
+      word-break: break-word;
+    }
+
+    /* Post Task Form */
+    .post-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .form-field.full { grid-column: 1 / -1; }
+    .form-field label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slider-row input[type="range"] { flex: 1; }
+
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .muted { color: var(--muted); }
+    .hidden { display: none; }
+
+    /* Crew panel */
+    .crew-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .crew-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .crew-card:hover { border-color: var(--accent); }
+    .crew-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .crew-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .crew-snippet {
+      font-size: 0.82rem;
+      color: var(--text);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .crew-reply-chip {
+      font-size: 0.78rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      word-break: break-word;
+    }
+    .crew-talk-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(260px, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 720px) {
+      .crew-talk-grid { grid-template-columns: 1fr; }
+    }
+    .crew-feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .crew-feed-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .crew-feed-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+    }
+
+    /* Meeting Room panel */
+    .meeting-layout {
+      display: grid;
+      grid-template-columns: minmax(240px, 320px) 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .meeting-layout { grid-template-columns: 1fr; }
+    }
+    .meeting-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .meeting-item {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .meeting-item:hover { border-color: var(--accent); }
+    .meeting-item.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .meeting-speakers-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 12px;
+    }
+    .meeting-turn {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .meeting-turn-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+    }
+    .meeting-turn-body {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.86rem;
+    }
+    .meeting-turn-skipped {
+      border-style: dashed;
+      opacity: 0.85;
+    }
+    .meeting-turn-skip-note {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+    .meeting-round-empty {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    /* Swarm panel */
+    .swarm-models-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .swarm-model-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .swarm-runs {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .swarm-run-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .swarm-children-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .swarm-child-row {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.83rem;
+    }
+    .swarm-child-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .swarm-compare-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .swarm-compare-grid { grid-template-columns: 1fr; }
+    }
+    .swarm-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .swarm-synth-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .swarm-result-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .swarm-result-text {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: inherit;
+      font-size: 0.84rem;
+      line-height: 1.45;
+      color: var(--text);
+    }
+    .swarm-result-empty {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+    .swarm-expand-btn {
+      align-self: flex-start;
+      padding: 3px 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .swarm-piece {
+      font-size: 0.78rem;
+      color: var(--accent);
+      word-break: break-word;
+    }
+    .swarm-overlap-warn {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>
+          Multi-LLM Orchestrator — Control Center
+          <span class="badge">Admin</span>
+        </h1>
+        <div id="mode-badges" class="meta-row" style="margin-top: 6px;"></div>
+      </div>
+      <div class="meta-row">
+        <span id="last-updated">Not connected</span>
+        <span class="badge">Auto-refresh: 10s</span>
+      </div>
+    </header>
+
+    <section class="panel auth-bar">
+      <form id="auth-form" class="auth-form">
+        <label for="token-input" class="muted" style="font-size: 0.86rem;">Admin bearer token</label>
+        <input
+          id="token-input"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Admin bearer token"
+          required
+        >
+        <button id="connect-btn" type="submit">Connect</button>
+      </form>
+      <div id="connected-controls" class="controls hidden">
+        <span class="badge badge-ok">Connected (admin)</span>
+        <button id="refresh-btn" type="button" class="secondary">Refresh</button>
+        <button id="disconnect-btn" type="button" class="secondary">Disconnect</button>
+      </div>
+    </section>
+
+    <div id="status-banner" class="banner banner-err hidden" role="alert"></div>
+
+    <section id="disconnected-hint" class="panel muted" aria-live="polite" style="font-size: 0.9rem;">
+      Paste the admin bearer token above and click Connect to load the dashboard. The token stays in browser memory only.
+    </section>
+
+    <main id="dashboard-content" class="hidden">
+      <section aria-label="Health strip" class="health-strip">
+        <div class="health-item">
+          <div class="health-label">Hub</div>
+          <div id="health-hub" class="health-val">n/a</div>
+        </div>
+        <div class="health-item">
+          <div class="health-label">Public URL</div>
+          <div id="health-public-url" class="health-val mono">n/a</div>
+        </div>
+        <div class="health-item">
+          <div class="health-label">Watchdog Last Run</div>
+          <div id="health-watchdog" class="health-val">n/a</div>
+        </div>
+        <div class="health-item">
+          <div class="health-label">Last Backup</div>
+          <div id="health-backup" class="health-val">n/a</div>
+        </div>
+      </section>
+
+      <nav class="tabs" aria-label="Control center views">
+        <button id="tab-btn-team" type="button" class="tab-btn active" data-tab="team">Team</button>
+        <button id="tab-btn-crew" type="button" class="tab-btn" data-tab="crew">Crew</button>
+        <button id="tab-btn-meeting" type="button" class="tab-btn" data-tab="meeting">Meeting</button>
+        <button id="tab-btn-swarm" type="button" class="tab-btn" data-tab="swarm">Swarm</button>
+        <button id="tab-btn-board" type="button" class="tab-btn" data-tab="board">Task Board</button>
+        <button id="tab-btn-post" type="button" class="tab-btn" data-tab="post">Post Task</button>
+      </nav>
+
+      <!-- TEAM VIEW -->
+      <section id="tab-team" aria-label="Team view">
+        <div class="panel">
+          <h3>Coding Agents</h3>
+          <div id="coding-agents-strip" class="agents-strip"></div>
+          <h3 style="margin-top: 6px;">Hub Models</h3>
+          <div id="model-cards" class="model-cards"></div>
+        </div>
+
+        <div class="panel" aria-label="Models table">
+          <div class="panel-head">
+            <h2>Model Metrics</h2>
+            <span id="models-day" class="muted" style="font-size: 0.82rem;"></span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Available</th>
+                  <th>Unavailable Reason</th>
+                  <th>Daily Calls</th>
+                  <th>Failures</th>
+                  <th>Successes</th>
+                  <th>Avg Latency</th>
+                  <th>Samples</th>
+                  <th>Success %</th>
+                  <th>Avg Rating</th>
+                  <th>Effective Accuracy</th>
+                </tr>
+              </thead>
+              <tbody id="models-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CREW VIEW -->
+      <section id="tab-crew" class="hidden" aria-label="Crew panel">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Crew</h2>
+            <span id="lounge-status-badge" class="badge">Lounge API: n/a</span>
+          </div>
+          <h3>On the board</h3>
+          <div id="crew-board-cards" class="crew-grid"></div>
+          <h3 style="margin-top: 8px;">Builders</h3>
+          <div id="crew-builder-cards" class="crew-grid"></div>
+        </div>
+
+        <section id="crew-detail-panel" class="panel hidden" aria-label="Crew member detail">
+          <div class="panel-head">
+            <h2 id="crew-detail-heading">Crew Member</h2>
+            <div class="controls">
+              <button id="crew-detail-send-btn" type="button" class="secondary hidden">Send a Task</button>
+              <button id="crew-detail-close-btn" type="button" class="secondary">Close</button>
+            </div>
+          </div>
+          <div id="crew-detail-body"></div>
+        </section>
+
+        <div class="crew-talk-grid">
+          <div class="panel" style="margin-bottom: 0;">
+            <h2>Leave a Lounge Note</h2>
+            <div id="lounge-feedback" class="banner hidden"></div>
+            <form id="lounge-note-form" class="post-form" style="grid-template-columns: 1fr;">
+              <div class="form-field">
+                <label for="lounge-author">Author</label>
+                <select id="lounge-author"></select>
+              </div>
+              <div class="form-field">
+                <label for="lounge-note-text">Note</label>
+                <textarea id="lounge-note-text" rows="3" placeholder="Say hello, share a lesson, or reply to a teammate" required></textarea>
+              </div>
+              <div class="controls">
+                <button id="lounge-submit-btn" type="submit">Post Lounge Note</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel" style="margin-bottom: 0;">
+            <h2>Send a Task to a Board Model</h2>
+            <div id="crew-task-feedback" class="banner hidden"></div>
+            <form id="crew-task-form" class="post-form" style="grid-template-columns: 1fr;">
+              <div class="form-field">
+                <label for="crew-task-model">Model</label>
+                <select id="crew-task-model"></select>
+              </div>
+              <div class="form-field">
+                <label for="crew-task-title">Title</label>
+                <input id="crew-task-title" type="text" placeholder="Short subject" required>
+              </div>
+              <div class="form-field">
+                <label for="crew-task-message">Message</label>
+                <textarea id="crew-task-message" rows="2" placeholder="Question or prompt for this model" required></textarea>
+              </div>
+              <div class="controls">
+                <button id="crew-task-submit-btn" type="submit">Send Crew Task</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top: 14px;" aria-label="Crew feed">
+          <div class="panel-head">
+            <h2>Crew Feed</h2>
+            <span class="muted" style="font-size: 0.8rem;">Lounge notes &amp; crew-tagged task results</span>
+          </div>
+          <div id="crew-feed" class="crew-feed-list"></div>
+        </div>
+      </section>
+
+      <!-- MEETING ROOM VIEW -->
+      <section id="tab-meeting" class="hidden" aria-label="Meeting room">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Meeting Room</h2>
+            <span id="meeting-status-badge" class="badge badge-warn">meeting API not loaded</span>
+          </div>
+          <div id="meeting-feedback" class="banner hidden"></div>
+          <form id="meeting-create-form" class="post-form">
+            <div class="form-field full">
+              <label for="meeting-topic">Topic</label>
+              <input id="meeting-topic" type="text" placeholder="Topic for the crew to brainstorm" required>
+            </div>
+            <div class="form-field">
+              <label for="meeting-speakers">Speakers (optional, comma-separated)</label>
+              <input id="meeting-speakers" type="text" placeholder="Default: qwen_local, gemini, copilot, muse_code, hermes">
+            </div>
+            <div class="form-field">
+              <label for="meeting-max-rounds">Max rounds (optional)</label>
+              <input id="meeting-max-rounds" type="number" min="1" max="20" step="1" placeholder="Default">
+            </div>
+            <div class="form-field full">
+              <div class="controls">
+                <button id="meeting-submit-btn" type="submit">Start Meeting</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="meeting-layout">
+          <div class="panel" style="margin-bottom: 0;">
+            <div class="panel-head">
+              <h2>Meetings</h2>
+              <span id="meeting-count" class="muted mono" style="font-size: 0.8rem;">0</span>
+            </div>
+            <div id="meeting-list" class="meeting-list"></div>
+          </div>
+
+          <div class="panel" style="margin-bottom: 0;" aria-label="Meeting transcript">
+            <div class="panel-head">
+              <h2>Transcript</h2>
+            </div>
+            <div id="meeting-room-detail"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SWARM VIEW -->
+      <section id="tab-swarm" class="hidden" aria-label="Swarm panel">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Swarm</h2>
+            <span class="muted" style="font-size: 0.8rem;">Parallel pinned tasks + synthesis task waiting on depends_on</span>
+          </div>
+          <div id="swarm-feedback" class="banner hidden"></div>
+          <form id="swarm-create-form" class="post-form">
+            <div class="form-field full">
+              <label for="swarm-topic">Topic</label>
+              <input id="swarm-topic" type="text" placeholder="Question or topic to fan out across models" required>
+            </div>
+            <div class="form-field full">
+              <label for="swarm-details">Details (optional)</label>
+              <textarea id="swarm-details" rows="2" placeholder="Optional context or constraints shared with every model"></textarea>
+            </div>
+            <div class="form-field full">
+              <label>Models (pick 1 or more)</label>
+              <div id="swarm-models-picker" class="swarm-models-grid"></div>
+            </div>
+            <div class="form-field">
+              <label for="swarm-synth-model">Synthesis model (optional)</label>
+              <select id="swarm-synth-model">
+                <option value="">Auto (router picks)</option>
+              </select>
+            </div>
+            <div class="form-field full">
+              <div class="controls">
+                <button id="swarm-submit-btn" type="submit">Start Swarm</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel" aria-label="Swarm runs">
+          <div class="panel-head">
+            <h2>Swarm Runs</h2>
+            <span id="swarm-count" class="muted mono" style="font-size: 0.8rem;">0</span>
+          </div>
+          <div id="swarm-runs" class="swarm-runs"></div>
+        </div>
+      </section>
+
+      <!-- LIVE TASK BOARD -->
+      <section id="tab-board" class="hidden" aria-label="Live task board">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Live Task Board</h2>
+            <div class="filter-bar">
+              <label for="status-filter" class="muted" style="font-size: 0.82rem;">Status</label>
+              <select id="status-filter">
+                <option value="all">All</option>
+                <option value="open">open</option>
+                <option value="claimed">claimed</option>
+                <option value="done">done</option>
+                <option value="failed">failed</option>
+                <option value="canceled">canceled</option>
+              </select>
+              <label for="model-filter" class="muted" style="font-size: 0.82rem;">Model</label>
+              <select id="model-filter">
+                <option value="all">All</option>
+              </select>
+              <input id="search-filter" type="text" placeholder="Filter title or #id">
+            </div>
+          </div>
+          <div id="kanban-board" class="kanban"></div>
+        </div>
+
+        <section id="task-detail-panel" class="panel hidden" aria-label="Task detail">
+          <div class="panel-head">
+            <h2 id="detail-heading">Task Detail</h2>
+            <div class="controls">
+              <button id="detail-cancel-btn" type="button" class="btn-danger hidden">Cancel Task</button>
+              <button id="detail-close-btn" type="button" class="secondary">Close</button>
+            </div>
+          </div>
+          <div id="detail-body"></div>
+          <div id="routing-explainer" style="margin-top: 12px;">
+            <div class="detail-label">Routing Explainer</div>
+            <div id="explainer-body" class="muted" style="font-size: 0.84rem; margin-top: 4px;">n/a</div>
+          </div>
+        </section>
+      </section>
+
+      <!-- POST TASK -->
+      <section id="tab-post" class="panel hidden" aria-label="Post a task">
+        <h2>Post a Task</h2>
+        <div id="post-feedback" class="banner hidden"></div>
+        <form id="post-task-form" class="post-form">
+          <div class="form-field full">
+            <label for="post-title">Title</label>
+            <input id="post-title" type="text" placeholder="What should the hub do?" required>
+          </div>
+          <div class="form-field full">
+            <label for="post-description">Description</label>
+            <textarea id="post-description" rows="3" placeholder="Optional context, constraints, or details"></textarea>
+          </div>
+          <div class="form-field">
+            <label for="post-only">Model (only)</label>
+            <select id="post-only">
+              <option value="">Auto (router picks)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="post-tags">Tags (comma-separated)</label>
+            <input id="post-tags" type="text" placeholder="e.g. code, review">
+          </div>
+          <div class="form-field">
+            <label for="post-context">Context need: <span id="post-context-val" class="mono">0.3</span></label>
+            <div class="slider-row">
+              <input id="post-context" type="range" min="0" max="1" step="0.1" value="0.3">
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="post-priority">Priority (optional integer, higher runs first)</label>
+            <input id="post-priority" type="number" step="1" placeholder="0">
+          </div>
+          <div class="form-field full">
+            <label for="post-depends">Depends on task IDs (optional comma-separated)</label>
+            <input id="post-depends" type="text" placeholder="e.g. 12, 13">
+          </div>
+          <div class="form-field full">
+            <div class="controls">
+              <button id="post-submit-btn" type="submit">Post Task</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      const REFRESH_INTERVAL_MS = 10000;
+      const PARTICIPANT_MODELS = [
+        "qwen_local",
+        "gemini",
+        "muse_code",
+        "muse",
+        "copilot",
+        "claude_duet",
+        "hermes",
+        "codex",
+      ];
+      const BRIDGE_MODEL_SET = new Set(["muse", "copilot", "claude_duet", "perplexity"]);
+      const BRIDGE_ONLY_MODELS = new Set(["muse", "claude_duet", "perplexity"]);
+      const SWARM_DEFAULT_MODELS = new Set(["qwen_local", "gemini", "copilot", "muse_code", "hermes"]);
+      const KANBAN_STATUSES = ["open", "claimed", "done", "failed", "canceled"];
+      const CODING_AGENTS = [
+        { code: "C", name: "Claude Code", inbox: "inbox/claude.md", role: "Hub backend & wrappers" },
+        { code: "AG", name: "Antigravity", inbox: "inbox/antigravity.md", role: "Dashboard UI & docs" },
+        { code: "Codex", name: "Codex (VS Code)", inbox: "inbox/codex.md", role: "Bridge automation" },
+        { code: "GB", name: "Grok Bot", inbox: "ops / deploy", role: "Watchdog, tunnel & schedules" },
+      ];
+      const BOARD_CREW = [
+        { id: "qwen_local", label: "qwen_local", aliases: ["qwen_local", "qwen", "qwen local"] },
+        { id: "gemini", label: "gemini", aliases: ["gemini"] },
+        { id: "muse_code", label: "muse_code", aliases: ["muse_code", "muse code"] },
+        { id: "muse", label: "muse", aliases: ["muse"] },
+        { id: "copilot", label: "copilot", aliases: ["copilot"] },
+        { id: "claude_duet", label: "claude_duet", aliases: ["claude_duet", "claude duet"] },
+        { id: "hermes", label: "hermes", aliases: ["hermes", "hermes agent"] },
+      ];
+      const BUILDER_CREW = [
+        { id: "Grok Bot", label: "Grok Bot", aliases: ["grok bot", "grokbot"] },
+        { id: "Claude Code", label: "Claude Code", aliases: ["claude code"] },
+        { id: "Antigravity", label: "Antigravity", aliases: ["antigravity", "google antigravity"] },
+        { id: "Codex", label: "Codex", aliases: ["codex"] },
+        { id: "Hermes Desktop", label: "Hermes Desktop", aliases: ["hermes desktop"] },
+        { id: "Kaleb", label: "Kaleb", aliases: ["kaleb"] },
+      ];
+
+      let adminToken = "";
+      let pollTimer = null;
+      let inFlight = false;
+      let activeTab = "team";
+      let latestModels = {};
+      let latestTasks = [];
+      let selectedTaskId = null;
+      let loungeAvailable = false;
+      let loungeSections = [];
+      let selectedCrewMember = null;
+      let meetingsApiLoaded = false;
+      let latestMeetings = [];
+      let selectedMeetingId = null;
+      let latestMeetingDetail = null;
+      let swarmPickerInitialized = false;
+      const submittedRatings = new Map();
+      const draftNotes = new Map();
+      const expandedSwarmResults = new Set();
+      const meetingWaitingTasksCache = new Map();
+      const taskEventsCache = new Map();
+
+      const authForm = document.getElementById("auth-form");
+      const tokenInput = document.getElementById("token-input");
+      const connectedControls = document.getElementById("connected-controls");
+      const refreshBtn = document.getElementById("refresh-btn");
+      const disconnectBtn = document.getElementById("disconnect-btn");
+      const statusBanner = document.getElementById("status-banner");
+      const disconnectedHint = document.getElementById("disconnected-hint");
+      const dashboardContent = document.getElementById("dashboard-content");
+      const modeBadges = document.getElementById("mode-badges");
+      const lastUpdatedEl = document.getElementById("last-updated");
+      const healthHubEl = document.getElementById("health-hub");
+      const healthPublicUrlEl = document.getElementById("health-public-url");
+      const healthWatchdogEl = document.getElementById("health-watchdog");
+      const healthBackupEl = document.getElementById("health-backup");
+      const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
+      const tabSections = {
+        team: document.getElementById("tab-team"),
+        crew: document.getElementById("tab-crew"),
+        meeting: document.getElementById("tab-meeting"),
+        swarm: document.getElementById("tab-swarm"),
+        board: document.getElementById("tab-board"),
+        post: document.getElementById("tab-post"),
+      };
+      const meetingStatusBadge = document.getElementById("meeting-status-badge");
+      const meetingFeedback = document.getElementById("meeting-feedback");
+      const meetingCreateForm = document.getElementById("meeting-create-form");
+      const meetingTopic = document.getElementById("meeting-topic");
+      const meetingSpeakers = document.getElementById("meeting-speakers");
+      const meetingMaxRounds = document.getElementById("meeting-max-rounds");
+      const meetingSubmitBtn = document.getElementById("meeting-submit-btn");
+      const meetingCountEl = document.getElementById("meeting-count");
+      const meetingListEl = document.getElementById("meeting-list");
+      const meetingRoomDetailEl = document.getElementById("meeting-room-detail");
+      const swarmFeedback = document.getElementById("swarm-feedback");
+      const swarmCreateForm = document.getElementById("swarm-create-form");
+      const swarmTopic = document.getElementById("swarm-topic");
+      const swarmDetails = document.getElementById("swarm-details");
+      const swarmModelsPicker = document.getElementById("swarm-models-picker");
+      const swarmSynthModel = document.getElementById("swarm-synth-model");
+      const swarmSubmitBtn = document.getElementById("swarm-submit-btn");
+      const swarmCountEl = document.getElementById("swarm-count");
+      const swarmRunsEl = document.getElementById("swarm-runs");
+      const loungeStatusBadge = document.getElementById("lounge-status-badge");
+      const crewBoardCards = document.getElementById("crew-board-cards");
+      const crewBuilderCards = document.getElementById("crew-builder-cards");
+      const crewDetailPanel = document.getElementById("crew-detail-panel");
+      const crewDetailHeading = document.getElementById("crew-detail-heading");
+      const crewDetailBody = document.getElementById("crew-detail-body");
+      const crewDetailSendBtn = document.getElementById("crew-detail-send-btn");
+      const crewDetailCloseBtn = document.getElementById("crew-detail-close-btn");
+      const loungeNoteForm = document.getElementById("lounge-note-form");
+      const loungeAuthor = document.getElementById("lounge-author");
+      const loungeNoteText = document.getElementById("lounge-note-text");
+      const loungeSubmitBtn = document.getElementById("lounge-submit-btn");
+      const loungeFeedback = document.getElementById("lounge-feedback");
+      const crewTaskForm = document.getElementById("crew-task-form");
+      const crewTaskModel = document.getElementById("crew-task-model");
+      const crewTaskTitle = document.getElementById("crew-task-title");
+      const crewTaskMessage = document.getElementById("crew-task-message");
+      const crewTaskSubmitBtn = document.getElementById("crew-task-submit-btn");
+      const crewTaskFeedback = document.getElementById("crew-task-feedback");
+      const crewFeedEl = document.getElementById("crew-feed");
+      const codingAgentsStrip = document.getElementById("coding-agents-strip");
+      const modelCardsEl = document.getElementById("model-cards");
+      const modelsDayEl = document.getElementById("models-day");
+      const modelsBody = document.getElementById("models-body");
+      const statusFilter = document.getElementById("status-filter");
+      const modelFilter = document.getElementById("model-filter");
+      const searchFilter = document.getElementById("search-filter");
+      const kanbanBoard = document.getElementById("kanban-board");
+      const detailPanel = document.getElementById("task-detail-panel");
+      const detailHeading = document.getElementById("detail-heading");
+      const detailBody = document.getElementById("detail-body");
+      const detailCancelBtn = document.getElementById("detail-cancel-btn");
+      const detailCloseBtn = document.getElementById("detail-close-btn");
+      const explainerBody = document.getElementById("explainer-body");
+      const postTaskForm = document.getElementById("post-task-form");
+      const postFeedback = document.getElementById("post-feedback");
+      const postTitle = document.getElementById("post-title");
+      const postDescription = document.getElementById("post-description");
+      const postOnly = document.getElementById("post-only");
+      const postTags = document.getElementById("post-tags");
+      const postContext = document.getElementById("post-context");
+      const postContextVal = document.getElementById("post-context-val");
+      const postPriority = document.getElementById("post-priority");
+      const postDepends = document.getElementById("post-depends");
+      const postSubmitBtn = document.getElementById("post-submit-btn");
+
+      function showError(message) {
+        statusBanner.textContent = message;
+        statusBanner.classList.remove("hidden");
+      }
+
+      function clearError() {
+        statusBanner.textContent = "";
+        statusBanner.classList.add("hidden");
+      }
+
+      function clearChildren(node) {
+        while (node.firstChild) {
+          node.removeChild(node.firstChild);
+        }
+      }
+
+      function formatTimestamp(epochSeconds) {
+        if (typeof epochSeconds === "string" && epochSeconds.trim()) {
+          const parsed = Number(epochSeconds);
+          if (!Number.isFinite(parsed)) return epochSeconds;
+          epochSeconds = parsed;
+        }
+        if (typeof epochSeconds !== "number" || !Number.isFinite(epochSeconds) || epochSeconds <= 0) {
+          return "—";
+        }
+        return new Date(epochSeconds * 1000).toLocaleString();
+      }
+
+      function formatCount(value) {
+        const num = Number(value ?? 0);
+        if (!Number.isFinite(num)) return "0";
+        return Number.isInteger(num) ? String(num) : num.toFixed(2);
+      }
+
+      function makeBadge(text, className) {
+        const span = document.createElement("span");
+        span.className = "badge" + (className ? " " + className : "");
+        span.textContent = text;
+        return span;
+      }
+
+      function statusBadgeClass(statusText) {
+        if (statusText === "open") return "badge-open";
+        if (statusText === "claimed") return "badge-claimed";
+        if (statusText === "done") return "badge-done";
+        if (statusText === "failed") return "badge-failed";
+        if (statusText === "canceled") return "badge-canceled";
+        return "";
+      }
+
+      function switchTab(name) {
+        if (!tabSections[name]) return;
+        activeTab = name;
+        for (const btn of tabButtons) {
+          btn.classList.toggle("active", btn.dataset.tab === name);
+        }
+        for (const key of Object.keys(tabSections)) {
+          tabSections[key].classList.toggle("hidden", key !== name);
+        }
+      }
+
+      function stopPolling() {
+        if (pollTimer !== null) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function disconnect(reason) {
+        adminToken = "";
+        stopPolling();
+        inFlight = false;
+        submittedRatings.clear();
+        draftNotes.clear();
+        expandedSwarmResults.clear();
+        meetingWaitingTasksCache.clear();
+        taskEventsCache.clear();
+        latestModels = {};
+        latestTasks = [];
+        selectedTaskId = null;
+        loungeAvailable = false;
+        loungeSections = [];
+        selectedCrewMember = null;
+        meetingsApiLoaded = false;
+        latestMeetings = [];
+        selectedMeetingId = null;
+        latestMeetingDetail = null;
+        swarmPickerInitialized = false;
+        authForm.classList.remove("hidden");
+        connectedControls.classList.add("hidden");
+        dashboardContent.classList.add("hidden");
+        disconnectedHint.classList.remove("hidden");
+        detailPanel.classList.add("hidden");
+        crewDetailPanel.classList.add("hidden");
+        clearChildren(modeBadges);
+        clearChildren(modelCardsEl);
+        clearChildren(modelsBody);
+        clearChildren(kanbanBoard);
+        clearChildren(detailBody);
+        clearChildren(crewBoardCards);
+        clearChildren(crewBuilderCards);
+        clearChildren(crewDetailBody);
+        clearChildren(crewFeedEl);
+        clearChildren(meetingListEl);
+        clearChildren(meetingRoomDetailEl);
+        clearChildren(swarmModelsPicker);
+        clearChildren(swarmRunsEl);
+        swarmCountEl.textContent = "0";
+        swarmFeedback.classList.add("hidden");
+        swarmFeedback.textContent = "";
+        meetingCountEl.textContent = "0";
+        meetingStatusBadge.className = "badge badge-warn";
+        meetingStatusBadge.textContent = "meeting API not loaded";
+        meetingFeedback.classList.add("hidden");
+        meetingFeedback.textContent = "";
+        explainerBody.textContent = "n/a";
+        loungeStatusBadge.className = "badge";
+        loungeStatusBadge.textContent = "Lounge API: n/a";
+        loungeFeedback.classList.add("hidden");
+        loungeFeedback.textContent = "";
+        crewTaskFeedback.classList.add("hidden");
+        crewTaskFeedback.textContent = "";
+        postFeedback.classList.add("hidden");
+        postFeedback.textContent = "";
+        modelsDayEl.textContent = "";
+        lastUpdatedEl.textContent = "Not connected";
+        if (reason) {
+          showError(reason);
+        } else {
+          clearError();
+        }
+      }
+
+      function renderCodingAgents() {
+        clearChildren(codingAgentsStrip);
+        for (const ag of CODING_AGENTS) {
+          const card = document.createElement("div");
+          card.className = "agent-card";
+
+          const head = document.createElement("div");
+          head.className = "agent-head";
+          const title = document.createElement("span");
+          title.textContent = ag.code + " — " + ag.name;
+          head.appendChild(title);
+          head.appendChild(makeBadge("agent", ""));
+          card.appendChild(head);
+
+          const role = document.createElement("div");
+          role.className = "muted";
+          role.style.fontSize = "0.8rem";
+          role.textContent = ag.role;
+          card.appendChild(role);
+
+          const inbox = document.createElement("div");
+          inbox.className = "mono muted";
+          inbox.style.fontSize = "0.76rem";
+          inbox.textContent = ag.inbox;
+          card.appendChild(inbox);
+
+          codingAgentsStrip.appendChild(card);
+        }
+      }
+
+      function renderHealthStrip(data) {
+        healthHubEl.textContent = data && data.status === "ok" ? "Online (ok)" : "Degraded";
+        healthPublicUrlEl.textContent =
+          data && data.public_url ? String(data.public_url) : "n/a";
+        healthWatchdogEl.textContent =
+          data && data.watchdog_last_run ? formatTimestamp(data.watchdog_last_run) : "n/a";
+        healthBackupEl.textContent =
+          data && data.last_backup_at ? formatTimestamp(data.last_backup_at) : "n/a";
+      }
+
+      function renderModeBadges(data) {
+        clearChildren(modeBadges);
+        modeBadges.appendChild(
+          makeBadge("Zero-spend: " + (data.zero_spend ? "ON" : "OFF"), data.zero_spend ? "badge-ok" : "badge-warn")
+        );
+        modeBadges.appendChild(makeBadge("Summarizer: " + (data.summarizer || "unknown"), ""));
+        modeBadges.appendChild(makeBadge("Gemini free tier: " + (data.gemini_free_tier ? "ON" : "OFF"), ""));
+        modeBadges.appendChild(
+          makeBadge(
+            "Gemini key: " + (data.gemini_configured ? "configured" : "unset"),
+            data.gemini_configured ? "badge-ok" : ""
+          )
+        );
+      }
+
+      function extractAccuracy(m) {
+        if (m && typeof m.accuracy === "object" && m.accuracy !== null && !Array.isArray(m.accuracy)) {
+          return m.accuracy;
+        }
+        return null;
+      }
+
+      function extractUnavailableReason(m) {
+        if (!m || typeof m !== "object") return null;
+        for (const key of [
+          "unavailable_reason",
+          "unavailableReason",
+          "blocked_reason",
+          "disabled_reason",
+          "status_reason",
+          "reason",
+        ]) {
+          const val = m[key];
+          if (typeof val === "string" && val.trim()) {
+            return val.trim();
+          }
+        }
+        return null;
+      }
+
+      function parseOnlyModels(task) {
+        if (!task || typeof task !== "object") return [];
+        const rawNeeds = task.needs_json !== undefined ? task.needs_json : task.needs;
+        if (!rawNeeds) return [];
+        try {
+          const parsed = typeof rawNeeds === "string" ? JSON.parse(rawNeeds) : rawNeeds;
+          if (!parsed || typeof parsed !== "object") return [];
+          const only = parsed.only !== undefined ? parsed.only : parsed.models;
+          if (typeof only === "string") {
+            const trimmed = only.trim();
+            return trimmed ? [trimmed] : [];
+          }
+          if (Array.isArray(only)) {
+            return only.map((x) => String(x || "").trim()).filter(Boolean);
+          }
+        } catch (_e) {}
+        return [];
+      }
+
+      function bridgeWaitingModels(task) {
+        if (!task || String(task.status || "") !== "open") return [];
+        const only = parseOnlyModels(task);
+        if (only.length === 0) return [];
+        return only.every((m) => BRIDGE_ONLY_MODELS.has(m)) ? only : [];
+      }
+
+      function makeMetricCell(text, isMissing) {
+        const td = document.createElement("td");
+        if (isMissing) td.className = "muted";
+        td.textContent = text;
+        return td;
+      }
+
+      function renderDailyCallsCell(m) {
+        const td = document.createElement("td");
+        const used = Number(m.daily_calls_used ?? 0);
+        const cap = m.daily_calls_cap;
+        if (cap === null || cap === undefined) {
+          td.className = "muted";
+          td.textContent = used > 0 ? formatCount(used) + " / no cap" : "—";
+          return td;
+        }
+        const capNum = Number(cap);
+        const wrap = document.createElement("div");
+        wrap.className = "usage-wrap";
+        const labelText = formatCount(used) + " / " + formatCount(capNum);
+        let fillClass = "usage-ok";
+        if (capNum <= 0 || used >= capNum) {
+          fillClass = "usage-err";
+          wrap.appendChild(makeBadge(labelText, "badge-err"));
+        } else if (used / capNum >= 0.8) {
+          fillClass = "usage-warn";
+          wrap.appendChild(makeBadge(labelText, "badge-warn"));
+        } else {
+          const textSpan = document.createElement("span");
+          textSpan.className = "mono";
+          textSpan.textContent = labelText;
+          wrap.appendChild(textSpan);
+        }
+        const pct = capNum > 0 ? Math.min(100, Math.max(0, (used / capNum) * 100)) : 100;
+        const bar = document.createElement("div");
+        bar.className = "usage-bar";
+        const fill = document.createElement("div");
+        fill.className = "usage-fill " + fillClass;
+        fill.style.width = pct.toFixed(1) + "%";
+        bar.appendChild(fill);
+        wrap.appendChild(bar);
+        td.appendChild(wrap);
+        return td;
+      }
+
+      function renderModelCards(modelsMap, tasksList) {
+        clearChildren(modelCardsEl);
+        const claimedByModel = new Map();
+        for (const t of tasksList || []) {
+          if (t && t.status === "claimed" && t.claimed_by && !claimedByModel.has(t.claimed_by)) {
+            claimedByModel.set(t.claimed_by, t);
+          }
+        }
+        const ordered = [...PARTICIPANT_MODELS];
+        for (const k of Object.keys(modelsMap || {}).sort()) {
+          if (!ordered.includes(k)) ordered.push(k);
+        }
+
+        for (const name of ordered) {
+          const m = (modelsMap && modelsMap[name]) || null;
+          const activeTask = claimedByModel.get(name) || null;
+          const card = document.createElement("div");
+          card.className = "model-card";
+
+          const top = document.createElement("div");
+          top.className = "model-card-top";
+          const nameEl = document.createElement("span");
+          nameEl.className = "model-name";
+          nameEl.textContent = name;
+          top.appendChild(nameEl);
+
+          let pillText = "planned";
+          let pillCls = "";
+          if (activeTask) {
+            pillText = "busy";
+            pillCls = "badge-claimed";
+          } else if (m && name === "perplexity") {
+            pillText = "manual bridge, pinned only";
+            pillCls = "badge-open";
+          } else if (m && m.available) {
+            pillText = "online · idle";
+            pillCls = "badge-ok";
+          } else if (m && BRIDGE_MODEL_SET.has(name)) {
+            pillText = "idle (bridge)";
+            pillCls = "badge-open";
+          } else if (m) {
+            pillText = "offline";
+            pillCls = "badge-warn";
+          }
+          top.appendChild(makeBadge(pillText, pillCls));
+          card.appendChild(top);
+
+          const taskBtn = document.createElement("button");
+          taskBtn.type = "button";
+          if (activeTask) {
+            taskBtn.className = "model-task-link";
+            taskBtn.textContent = "#" + activeTask.id + " " + String(activeTask.title || "");
+            taskBtn.addEventListener("click", () => {
+              switchTab("board");
+              openTaskDetail(activeTask.id);
+            });
+          } else {
+            taskBtn.className = "model-task-link idle";
+            taskBtn.disabled = true;
+            taskBtn.textContent = "Current task: idle";
+          }
+          card.appendChild(taskBtn);
+
+          const row = document.createElement("div");
+          row.className = "model-stats-row";
+
+          const callsText = document.createElement("span");
+          if (m && m.daily_calls_cap !== null && m.daily_calls_cap !== undefined) {
+            callsText.textContent = "Calls: " + formatCount(m.daily_calls_used) + "/" + formatCount(m.daily_calls_cap);
+          } else if (m && Number(m.daily_calls_used || 0) > 0) {
+            callsText.textContent = "Calls: " + formatCount(m.daily_calls_used);
+          } else {
+            callsText.textContent = "Calls: —";
+          }
+          row.appendChild(callsText);
+
+          const acc = extractAccuracy(m);
+          const succEl = document.createElement("span");
+          if (acc && typeof acc.success_rate === "number" && Number.isFinite(acc.success_rate)) {
+            succEl.textContent = "Success: " + (acc.success_rate * 100).toFixed(0) + "%";
+          } else {
+            succEl.textContent = "Success: n/a";
+          }
+          row.appendChild(succEl);
+          card.appendChild(row);
+
+          const unavailReason = extractUnavailableReason(m);
+          if ((m && !m.available && !BRIDGE_MODEL_SET.has(name)) || unavailReason) {
+            const reasonEl = document.createElement("div");
+            reasonEl.className = unavailReason ? "model-unavail-reason" : "model-unavail-reason muted";
+            reasonEl.textContent = "Unavailable reason: " + (unavailReason || "n/a");
+            card.appendChild(reasonEl);
+          }
+
+          modelCardsEl.appendChild(card);
+        }
+      }
+
+      function renderModelsTable(models, day) {
+        modelsDayEl.textContent = day ? "Daily calls (UTC " + String(day) + ")" : "";
+        clearChildren(modelsBody);
+        const names = Object.keys(models || {}).sort();
+        if (names.length === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 11;
+          td.className = "muted";
+          td.textContent = "No models registered.";
+          tr.appendChild(td);
+          modelsBody.appendChild(tr);
+          return;
+        }
+        for (const name of names) {
+          const m = models[name] || {};
+          const tr = document.createElement("tr");
+
+          const tdName = document.createElement("td");
+          tdName.className = "mono";
+          tdName.textContent = name;
+          tr.appendChild(tdName);
+
+          const tdAvail = document.createElement("td");
+          const available = Boolean(m.available);
+          tdAvail.appendChild(makeBadge(available ? "Yes" : "No", available ? "badge-ok" : "badge-warn"));
+          tr.appendChild(tdAvail);
+
+          const tdUnavailReason = document.createElement("td");
+          const unavailReason = extractUnavailableReason(m);
+          if (unavailReason) {
+            tdUnavailReason.className = available ? "" : "model-unavail-reason";
+            tdUnavailReason.textContent = unavailReason;
+          } else {
+            tdUnavailReason.className = "muted";
+            tdUnavailReason.textContent = "n/a";
+          }
+          tr.appendChild(tdUnavailReason);
+
+          tr.appendChild(renderDailyCallsCell(m));
+
+          const tdFail = document.createElement("td");
+          const failures = Number(m.failures ?? 0);
+          if (failures >= 3) {
+            const badge = makeBadge(String(failures), "badge-err");
+            badge.title = "3+ recorded failures triggers ×0.5 router failure penalty (includes infra/gateway pauses)";
+            tdFail.appendChild(badge);
+          } else {
+            tdFail.textContent = String(failures);
+          }
+          tr.appendChild(tdFail);
+
+          const tdSucc = document.createElement("td");
+          tdSucc.textContent = String(m.successes ?? 0);
+          tr.appendChild(tdSucc);
+
+          const tdLat = document.createElement("td");
+          const lat = Number(m.avg_latency ?? 0);
+          tdLat.textContent = Number.isFinite(lat) ? lat.toFixed(2) + "s" : "0.00s";
+          tr.appendChild(tdLat);
+
+          const acc = extractAccuracy(m);
+          const hasSamples = acc && typeof acc.samples === "number" && Number.isFinite(acc.samples);
+          const hasSuccessRate = acc && typeof acc.success_rate === "number" && Number.isFinite(acc.success_rate);
+          const hasAvgRating = acc && typeof acc.avg_rating === "number" && Number.isFinite(acc.avg_rating);
+          const hasEffective = acc && typeof acc.effective === "number" && Number.isFinite(acc.effective);
+
+          tr.appendChild(makeMetricCell(hasSamples ? String(acc.samples) : "n/a", !hasSamples));
+          tr.appendChild(makeMetricCell(hasSuccessRate ? (acc.success_rate * 100).toFixed(0) + "%" : "n/a", !hasSuccessRate));
+          tr.appendChild(makeMetricCell(hasAvgRating ? acc.avg_rating.toFixed(2) + " / 5" : "n/a", !hasAvgRating));
+          tr.appendChild(makeMetricCell(hasEffective ? acc.effective.toFixed(2) : "n/a", !hasEffective));
+
+          modelsBody.appendChild(tr);
+        }
+      }
+
+      function updateModelPickers(modelsMap, tasksList) {
+        const names = new Set(PARTICIPANT_MODELS);
+        for (const k of Object.keys(modelsMap || {})) names.add(k);
+        for (const t of tasksList || []) {
+          if (t && t.claimed_by) names.add(String(t.claimed_by));
+        }
+        const sorted = Array.from(names).sort();
+
+        const prevFilter = modelFilter.value || "all";
+        clearChildren(modelFilter);
+        const allOpt = document.createElement("option");
+        allOpt.value = "all";
+        allOpt.textContent = "All";
+        modelFilter.appendChild(allOpt);
+        for (const n of sorted) {
+          const opt = document.createElement("option");
+          opt.value = n;
+          opt.textContent = n;
+          modelFilter.appendChild(opt);
+        }
+        if (prevFilter === "all" || names.has(prevFilter)) {
+          modelFilter.value = prevFilter;
+        }
+
+        const prevOnly = postOnly.value || "";
+        clearChildren(postOnly);
+        const autoOpt = document.createElement("option");
+        autoOpt.value = "";
+        autoOpt.textContent = "Auto (router picks)";
+        postOnly.appendChild(autoOpt);
+        for (const n of sorted) {
+          const opt = document.createElement("option");
+          opt.value = n;
+          opt.textContent = n;
+          postOnly.appendChild(opt);
+        }
+        if (prevOnly === "" || names.has(prevOnly)) {
+          postOnly.value = prevOnly;
+        }
+      }
+
+      function filterTasks(list) {
+        const st = statusFilter.value || "all";
+        const md = modelFilter.value || "all";
+        const q = (searchFilter.value || "").trim().toLowerCase();
+        return (Array.isArray(list) ? list : []).filter((task) => {
+          if (st !== "all" && String(task.status || "") !== st) return false;
+          if (md !== "all") {
+            const claimed = String(task.claimed_by || "");
+            if (claimed !== md && !parseOnlyModels(task).includes(md)) return false;
+          }
+          if (q) {
+            const hay = ("#" + String(task.id || "") + " " + String(task.title || "")).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderKanban(tasksList) {
+        clearChildren(kanbanBoard);
+        const filtered = filterTasks(tasksList);
+        for (const colStatus of KANBAN_STATUSES) {
+          const colTasks = filtered.filter((t) => String(t.status || "") === colStatus);
+          const col = document.createElement("div");
+          col.className = "kanban-col";
+
+          const head = document.createElement("div");
+          head.className = "kanban-col-head";
+          head.appendChild(makeBadge(colStatus, statusBadgeClass(colStatus)));
+          const countEl = document.createElement("span");
+          countEl.className = "muted mono";
+          countEl.textContent = String(colTasks.length);
+          head.appendChild(countEl);
+          col.appendChild(head);
+
+          const listWrap = document.createElement("div");
+          listWrap.className = "kanban-cards";
+          if (colTasks.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "muted";
+            empty.style.fontSize = "0.8rem";
+            empty.textContent = "None";
+            listWrap.appendChild(empty);
+          } else {
+            for (const task of colTasks) {
+              const card = document.createElement("div");
+              card.className = "task-card" + (selectedTaskId === task.id ? " selected" : "");
+              card.addEventListener("click", () => openTaskDetail(task.id));
+
+              const top = document.createElement("div");
+              top.className = "task-card-top";
+              const idSpan = document.createElement("span");
+              idSpan.className = "mono muted";
+              idSpan.textContent = "#" + String(task.id ?? "");
+              top.appendChild(idSpan);
+
+              const badges = document.createElement("span");
+              badges.className = "controls";
+              const waitBridge = bridgeWaitingModels(task);
+              if (waitBridge.length > 0) {
+                badges.appendChild(makeBadge("waiting on bridge: " + waitBridge.join(", "), "badge-warn"));
+              }
+              if (task.priority !== undefined && task.priority !== null && Number(task.priority) !== 0) {
+                badges.appendChild(makeBadge("p" + String(task.priority), ""));
+              }
+              if (Array.isArray(task.depends_on) && task.depends_on.length > 0) {
+                badges.appendChild(makeBadge("deps:" + task.depends_on.length, ""));
+              }
+              top.appendChild(badges);
+              card.appendChild(top);
+
+              const titleEl = document.createElement("div");
+              titleEl.className = "task-card-title";
+              titleEl.textContent = String(task.title || "");
+              card.appendChild(titleEl);
+
+              const meta = document.createElement("div");
+              meta.className = "task-card-meta";
+              meta.textContent =
+                (task.claimed_by
+                  ? String(task.claimed_by)
+                  : (waitBridge.length > 0 ? "waiting on bridge (" + waitBridge.join(", ") + ")" : "unclaimed")) +
+                " · att " +
+                String(task.attempts ?? 0);
+              card.appendChild(meta);
+
+              listWrap.appendChild(card);
+            }
+          }
+          col.appendChild(listWrap);
+          kanbanBoard.appendChild(col);
+        }
+      }
+
+      function extractTaskRating(task, detailPayload) {
+        if (task && typeof task === "object" && task.id !== undefined) {
+          const cached = submittedRatings.get(task.id);
+          if (cached && typeof cached.rating === "number" && Number.isFinite(cached.rating)) {
+            return { rating: cached.rating, note: cached.note ? String(cached.note) : "" };
+          }
+        }
+        const sources = [];
+        if (task && typeof task === "object") {
+          sources.push(task, task.feedback, task.outcome);
+        }
+        if (detailPayload && typeof detailPayload === "object") {
+          sources.push(detailPayload.outcome, detailPayload.feedback, detailPayload);
+        }
+        for (const src of sources) {
+          if (!src || typeof src !== "object") continue;
+          if (typeof src.rating === "number" && Number.isFinite(src.rating)) {
+            const rawNote = src.rating_note !== undefined ? src.rating_note : (src.feedback_note !== undefined ? src.feedback_note : src.note);
+            return { rating: src.rating, note: rawNote ? String(rawNote) : "" };
+          }
+        }
+        return null;
+      }
+
+      function renderRatingControl(task, existingRating) {
+        const taskId = task.id;
+        const box = document.createElement("div");
+        box.className = "rate-box";
+
+        const btnRow = document.createElement("div");
+        btnRow.className = "rate-buttons";
+        const state = submittedRatings.get(taskId) || null;
+        const activeRating =
+          state && typeof state.rating === "number"
+            ? state.rating
+            : (existingRating && typeof existingRating.rating === "number" ? existingRating.rating : null);
+        for (let r = 1; r <= 5; r += 1) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "rate-btn" + (activeRating === r ? " active" : "");
+          btn.textContent = String(r);
+          btn.title = "Rate " + r + " / 5";
+          btn.addEventListener("click", () => submitRating(taskId, r));
+          btnRow.appendChild(btn);
+        }
+        box.appendChild(btnRow);
+
+        const noteInput = document.createElement("input");
+        noteInput.type = "text";
+        noteInput.className = "rate-note";
+        noteInput.placeholder = "Optional note";
+        noteInput.maxLength = 200;
+        noteInput.value = draftNotes.get(taskId) || "";
+        noteInput.addEventListener("input", () => {
+          draftNotes.set(taskId, noteInput.value);
+        });
+        box.appendChild(noteInput);
+
+        if (state && state.statusText) {
+          const msg = document.createElement("span");
+          msg.className = "rate-msg " + (state.isError ? "rate-msg-err" : "rate-msg-ok");
+          msg.textContent = state.statusText;
+          box.appendChild(msg);
+        }
+        return box;
+      }
+
+      async function submitRating(taskId, rating) {
+        if (!adminToken) return;
+        const note = (draftNotes.get(taskId) || "").trim();
+        const payload = note ? { rating: rating, note: note } : { rating: rating };
+        submittedRatings.set(taskId, { rating: rating, statusText: "Saving...", isError: false });
+        openTaskDetail(taskId);
+        try {
+          const resp = await fetch("/tasks/" + encodeURIComponent(String(taskId)) + "/feedback", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + adminToken,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(payload),
+            cache: "no-store",
+          });
+          if (resp.status === 401) {
+            disconnect("Unauthorized: invalid bearer token.");
+            return;
+          }
+          if (resp.status === 403) {
+            disconnect("Forbidden: admin bearer token required.");
+            return;
+          }
+          if (resp.status === 404 || resp.status === 405) {
+            submittedRatings.set(taskId, { rating: null, statusText: "Feedback endpoint unavailable", isError: true });
+          } else if (resp.status === 409) {
+            submittedRatings.set(taskId, { rating: null, statusText: "Task not finished", isError: true });
+          } else if (resp.status === 422) {
+            submittedRatings.set(taskId, { rating: null, statusText: "Rating must be 1-5", isError: true });
+          } else if (!resp.ok) {
+            submittedRatings.set(taskId, { rating: null, statusText: "Failed (HTTP " + resp.status + ")", isError: true });
+          } else {
+            const saved = await resp.json().catch(() => null);
+            const savedRating = saved && typeof saved.rating === "number" ? saved.rating : rating;
+            const savedNote = saved && typeof saved.note === "string" ? saved.note : note;
+            draftNotes.delete(taskId);
+            submittedRatings.set(taskId, {
+              rating: savedRating,
+              note: savedNote,
+              statusText: "Saved (" + savedRating + "/5)",
+              isError: false,
+            });
+            await fetchDashboard();
+          }
+        } catch (_err) {
+          submittedRatings.set(taskId, { rating: null, statusText: "Network error", isError: true });
+        }
+        if (selectedTaskId === taskId) {
+          openTaskDetail(taskId);
+        }
+      }
+
+      async function cancelTask(taskId) {
+        if (!adminToken) return;
+        if (!window.confirm("Cancel task #" + taskId + "?")) return;
+        detailCancelBtn.disabled = true;
+        try {
+          const resp = await fetch("/tasks/" + encodeURIComponent(String(taskId)) + "/cancel", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + adminToken },
+            cache: "no-store",
+          });
+          if (resp.status === 401) {
+            disconnect("Unauthorized: invalid bearer token.");
+            return;
+          }
+          if (resp.status === 403) {
+            disconnect("Forbidden: admin bearer token required.");
+            return;
+          }
+          if (!resp.ok) {
+            showError("Cancel failed (HTTP " + resp.status + ") for task #" + taskId);
+            return;
+          }
+          clearError();
+          await fetchDashboard();
+          await openTaskDetail(taskId);
+        } catch (_err) {
+          showError("Network error while canceling task #" + taskId);
+        } finally {
+          detailCancelBtn.disabled = false;
+        }
+      }
+
+      function renderTaskDetailContent(task, events, detailPayload) {
+        clearChildren(detailBody);
+        detailHeading.textContent = "Task #" + String(task.id ?? "") + " — " + String(task.title || "");
+
+        const showCancel =
+          ("priority" in task || "depends_on" in task) &&
+          (task.status === "open" || task.status === "claimed");
+        if (showCancel) {
+          detailCancelBtn.classList.remove("hidden");
+          detailCancelBtn.onclick = () => cancelTask(task.id);
+        } else {
+          detailCancelBtn.classList.add("hidden");
+          detailCancelBtn.onclick = null;
+        }
+
+        const grid = document.createElement("div");
+        grid.className = "detail-grid";
+
+        function addMeta(labelText, valueText, isBadge, badgeCls) {
+          const item = document.createElement("div");
+          const lbl = document.createElement("div");
+          lbl.className = "detail-label";
+          lbl.textContent = labelText;
+          item.appendChild(lbl);
+          if (isBadge) {
+            item.appendChild(makeBadge(valueText, badgeCls));
+          } else {
+            const val = document.createElement("div");
+            val.textContent = valueText;
+            item.appendChild(val);
+          }
+          grid.appendChild(item);
+        }
+
+        const waitBridge = bridgeWaitingModels(task);
+        addMeta("Status", String(task.status || ""), true, statusBadgeClass(String(task.status || "")));
+        if (waitBridge.length > 0) {
+          addMeta("Bridge", "waiting on bridge (" + waitBridge.join(", ") + ")", true, "badge-warn");
+        }
+        addMeta("Claimed By", task.claimed_by ? String(task.claimed_by) : "—");
+        addMeta("Attempts", String(task.attempts ?? 0));
+        addMeta("Claimed At", formatTimestamp(task.claimed_at));
+        addMeta("Updated At", formatTimestamp(task.updated_at));
+        if (task.tags) addMeta("Tags", String(task.tags));
+        if (task.priority !== undefined && task.priority !== null) addMeta("Priority", String(task.priority));
+        if (Array.isArray(task.depends_on) && task.depends_on.length > 0) {
+          addMeta("Depends On", task.depends_on.map((id) => "#" + String(id)).join(", "));
+        } else if (typeof task.depends_on === "string" && task.depends_on.trim() && task.depends_on.trim() !== "[]") {
+          addMeta("Depends On", task.depends_on.trim());
+        }
+        const finishedRating =
+          task.status === "done" || task.status === "failed"
+            ? extractTaskRating(task, detailPayload)
+            : null;
+        if (task.status === "done" || task.status === "failed") {
+          if (finishedRating && typeof finishedRating.rating === "number") {
+            const item = document.createElement("div");
+            const lbl = document.createElement("div");
+            lbl.className = "detail-label";
+            lbl.textContent = "Rating";
+            item.appendChild(lbl);
+            const rCls =
+              finishedRating.rating >= 4
+                ? "badge-ok"
+                : (finishedRating.rating >= 3 ? "badge-warn" : "badge-err");
+            item.appendChild(makeBadge(String(finishedRating.rating) + " / 5", rCls));
+            if (finishedRating.note) {
+              const noteSpan = document.createElement("div");
+              noteSpan.className = "muted";
+              noteSpan.style.fontSize = "0.78rem";
+              noteSpan.style.marginTop = "3px";
+              noteSpan.textContent = finishedRating.note;
+              item.appendChild(noteSpan);
+            }
+            grid.appendChild(item);
+          } else {
+            addMeta("Rating", "Not rated yet");
+          }
+        }
+        detailBody.appendChild(grid);
+
+        const missingCitation = extractMissingCitationEvents(events);
+        if (missingCitation) {
+          const citeWarn = document.createElement("div");
+          citeWarn.className = "swarm-overlap-warn";
+          citeWarn.style.marginBottom = "10px";
+          citeWarn.textContent = missingCitation.summary;
+          detailBody.appendChild(citeWarn);
+        }
+        const lowOverlapEv = extractLowOverlapEvent(events);
+        if (lowOverlapEv) {
+          const overlapWarn = document.createElement("div");
+          overlapWarn.className = "swarm-overlap-warn";
+          overlapWarn.style.marginBottom = "10px";
+          overlapWarn.textContent = lowOverlapEv.summary;
+          detailBody.appendChild(overlapWarn);
+        }
+
+        if (task.description) {
+          const descLbl = document.createElement("div");
+          descLbl.className = "detail-label";
+          descLbl.textContent = "Description";
+          detailBody.appendChild(descLbl);
+          const descPre = document.createElement("pre");
+          descPre.className = "detail-pre";
+          descPre.textContent = String(task.description);
+          detailBody.appendChild(descPre);
+        }
+
+        const resLbl = document.createElement("div");
+        resLbl.className = "detail-label";
+        resLbl.textContent = "Result";
+        detailBody.appendChild(resLbl);
+        const resPre = document.createElement("pre");
+        resPre.className = "detail-pre";
+        resPre.textContent = task.result
+          ? String(task.result)
+          : (waitBridge.length > 0
+              ? "(waiting on bridge: " + waitBridge.join(", ") + " has not answered yet)"
+              : "(none yet)");
+        detailBody.appendChild(resPre);
+
+        if (task.status === "done" || task.status === "failed") {
+          const rateLbl = document.createElement("div");
+          rateLbl.className = "detail-label";
+          rateLbl.textContent = "Rate Outcome (1–5)";
+          detailBody.appendChild(rateLbl);
+          const wrap = document.createElement("div");
+          wrap.style.marginTop = "6px";
+          wrap.style.marginBottom = "12px";
+          wrap.appendChild(renderRatingControl(task, finishedRating));
+          detailBody.appendChild(wrap);
+        }
+
+        if (Array.isArray(events) && events.length > 0) {
+          const evLbl = document.createElement("div");
+          evLbl.className = "detail-label";
+          evLbl.textContent = "Recent Events";
+          detailBody.appendChild(evLbl);
+          const evPre = document.createElement("pre");
+          evPre.className = "detail-pre mono";
+          evPre.textContent = events
+            .map((e) => "[" + formatTimestamp(e.ts) + "] " + String(e.model || "") + " " + String(e.kind || "") + ": " + String(e.body || ""))
+            .join("\n");
+          detailBody.appendChild(evPre);
+        }
+      }
+
+      function formatPenaltyInfo(val) {
+        if (val === true) {
+          return { text: "×0.5 (halved)", isPenalized: true, isMissing: false };
+        }
+        if (val === false) {
+          return { text: "×1.0", isPenalized: false, isMissing: false };
+        }
+        if (typeof val === "number" && Number.isFinite(val)) {
+          const text = "×" + (Number.isInteger(val) ? val.toFixed(1) : val.toFixed(2));
+          if (val < 1) {
+            return { text: text + " (halved)", isPenalized: true, isMissing: false };
+          }
+          return { text: text, isPenalized: false, isMissing: false };
+        }
+        return { text: "n/a", isPenalized: false, isMissing: true };
+      }
+
+      function renderExplainerSummary(scoresPayload) {
+        if (!scoresPayload || typeof scoresPayload !== "object" || Array.isArray(scoresPayload)) {
+          return null;
+        }
+        const hasMeta =
+          "winner" in scoresPayload ||
+          "tag" in scoresPayload ||
+          "admin_task" in scoresPayload ||
+          "status" in scoresPayload ||
+          (scoresPayload.weights && typeof scoresPayload.weights === "object");
+        if (!hasMeta) return null;
+
+        const bar = document.createElement("div");
+        bar.className = "explainer-summary";
+
+        if ("winner" in scoresPayload) {
+          const lbl = document.createElement("span");
+          lbl.textContent = "Winner:";
+          bar.appendChild(lbl);
+          bar.appendChild(
+            makeBadge(
+              scoresPayload.winner ? String(scoresPayload.winner) : "none",
+              scoresPayload.winner ? "badge-ok" : "badge-warn"
+            )
+          );
+          if (
+            scoresPayload.status === "open" &&
+            !scoresPayload.winner &&
+            Array.isArray(scoresPayload.models)
+          ) {
+            const anyEligible = scoresPayload.models.some((m) => m && m.eligible === true);
+            const bridgeModels = scoresPayload.models
+              .filter((m) => m && m.reason === "bridge model: only a bridge claim picks it")
+              .map((m) => String(m.model || ""))
+              .filter(Boolean);
+            if (!anyEligible && bridgeModels.length > 0 && bridgeModels.every((n) => BRIDGE_ONLY_MODELS.has(n))) {
+              bar.appendChild(makeBadge("waiting on bridge: " + bridgeModels.join(", "), "badge-warn"));
+            }
+          }
+        }
+
+        if (scoresPayload.status) {
+          bar.appendChild(
+            makeBadge("task: " + String(scoresPayload.status), statusBadgeClass(String(scoresPayload.status)))
+          );
+        }
+
+        if (scoresPayload.tag) {
+          bar.appendChild(makeBadge("tag: " + String(scoresPayload.tag), ""));
+        }
+
+        if (typeof scoresPayload.admin_task === "boolean") {
+          bar.appendChild(makeBadge("admin task: " + (scoresPayload.admin_task ? "yes" : "no"), ""));
+        }
+
+        if (scoresPayload.weights && typeof scoresPayload.weights === "object") {
+          const wParts = [];
+          for (const key of ["context", "cost", "latency", "accuracy"]) {
+            const wVal = scoresPayload.weights[key];
+            if (typeof wVal === "number" && Number.isFinite(wVal)) {
+              wParts.push(key + " " + wVal.toFixed(2));
+            }
+          }
+          if (wParts.length > 0) {
+            const wSpan = document.createElement("span");
+            wSpan.className = "mono";
+            wSpan.textContent = "Weights: " + wParts.join(" · ");
+            bar.appendChild(wSpan);
+          }
+        }
+
+        return bar;
+      }
+
+      function renderScoresExplainer(scoresPayload) {
+        clearChildren(explainerBody);
+        const raw = scoresPayload && (scoresPayload.scores || scoresPayload.models || scoresPayload);
+        let rows = [];
+        if (Array.isArray(raw)) {
+          rows = raw.map((item) => Object.assign({}, item));
+        } else if (raw && typeof raw === "object") {
+          for (const k of Object.keys(raw).sort()) {
+            const v = raw[k];
+            if (v && typeof v === "object") {
+              rows.push(Object.assign({ model: k }, v));
+            } else if (typeof v === "number") {
+              rows.push({ model: k, total: v });
+            }
+          }
+        }
+        const summaryBar = renderExplainerSummary(scoresPayload);
+        if (rows.length === 0) {
+          if (summaryBar) {
+            explainerBody.className = "";
+            explainerBody.appendChild(summaryBar);
+            const emptyMsg = document.createElement("div");
+            emptyMsg.className = "muted";
+            emptyMsg.textContent = Array.isArray(raw) ? "No models evaluated." : "n/a";
+            explainerBody.appendChild(emptyMsg);
+          } else {
+            explainerBody.className = "muted";
+            explainerBody.textContent = "n/a";
+          }
+          return;
+        }
+        const winnerName =
+          scoresPayload && typeof scoresPayload === "object" && scoresPayload.winner
+            ? String(scoresPayload.winner)
+            : "";
+        rows = rows.map((r) => {
+          const parts = (r.components && typeof r.components === "object" ? r.components : null) ||
+            (r.terms && typeof r.terms === "object" ? r.terms : null) ||
+            {};
+          const tot = r.total !== undefined ? r.total : r.score;
+          const pen = r.failure_penalty !== undefined ? r.failure_penalty : r.penalty;
+          return {
+            model: String(r.model || ""),
+            eligible: r.eligible,
+            context: r.context !== undefined ? r.context : parts.context,
+            cost: r.cost !== undefined ? r.cost : parts.cost,
+            latency: r.latency !== undefined ? r.latency : parts.latency,
+            accuracy: r.accuracy !== undefined ? r.accuracy : parts.accuracy,
+            failure_penalty: pen,
+            total: tot,
+            reason: r.reason ? String(r.reason) : "",
+          };
+        });
+        rows.sort((a, b) => {
+          const ae = a.eligible === false ? 1 : 0;
+          const be = b.eligible === false ? 1 : 0;
+          if (ae !== be) return ae - be;
+          const aw = winnerName && a.model === winnerName ? 0 : 1;
+          const bw = winnerName && b.model === winnerName ? 0 : 1;
+          if (aw !== bw) return aw - bw;
+          const at = typeof a.total === "number" && Number.isFinite(a.total) ? a.total : -1;
+          const bt = typeof b.total === "number" && Number.isFinite(b.total) ? b.total : -1;
+          if (at !== bt) return bt - at;
+          return a.model.localeCompare(b.model);
+        });
+
+        explainerBody.className = "";
+        if (summaryBar) {
+          explainerBody.appendChild(summaryBar);
+        }
+
+        const tableWrap = document.createElement("div");
+        tableWrap.className = "table-wrap";
+        const table = document.createElement("table");
+        const thead = document.createElement("thead");
+        const hr = document.createElement("tr");
+        for (const h of ["Model", "Eligible", "Context", "Cost", "Latency", "Accuracy", "Failure Penalty", "Total", "Reason"]) {
+          const th = document.createElement("th");
+          th.textContent = h;
+          hr.appendChild(th);
+        }
+        thead.appendChild(hr);
+        table.appendChild(thead);
+        const tbody = document.createElement("tbody");
+        let anyPenalized = false;
+        for (const r of rows) {
+          const tr = document.createElement("tr");
+          const isWinner = Boolean(winnerName && r.model === winnerName && r.eligible !== false);
+          if (isWinner) {
+            tr.className = "explainer-row-winner";
+          } else if (r.eligible === false) {
+            tr.className = "explainer-row-ineligible";
+          }
+
+          const tdM = document.createElement("td");
+          tdM.className = "mono";
+          const mWrap = document.createElement("div");
+          mWrap.className = "controls";
+          const mText = document.createElement("span");
+          mText.textContent = r.model;
+          mWrap.appendChild(mText);
+          if (isWinner) {
+            mWrap.appendChild(makeBadge("winner", "badge-ok"));
+          }
+          tdM.appendChild(mWrap);
+          tr.appendChild(tdM);
+
+          const tdEl = document.createElement("td");
+          if (typeof r.eligible === "boolean") {
+            tdEl.appendChild(makeBadge(r.eligible ? "Yes" : "No", r.eligible ? "badge-ok" : "badge-warn"));
+          } else {
+            tdEl.className = "muted";
+            tdEl.textContent = "n/a";
+          }
+          tr.appendChild(tdEl);
+
+          for (const key of ["context", "cost", "latency", "accuracy"]) {
+            const td = document.createElement("td");
+            const val = r[key];
+            if (typeof val === "number" && Number.isFinite(val)) {
+              td.className = "mono";
+              td.textContent = val.toFixed(3);
+            } else {
+              td.className = "muted";
+              td.textContent = "n/a";
+            }
+            tr.appendChild(td);
+          }
+
+          const tdPen = document.createElement("td");
+          const penInfo = formatPenaltyInfo(r.failure_penalty);
+          if (penInfo.isPenalized) {
+            anyPenalized = true;
+            const penBadge = makeBadge(penInfo.text, "badge-err");
+            penBadge.title = "3+ recorded failures halves score (can include infra/gateway pauses, not only bad answers)";
+            tdPen.appendChild(penBadge);
+          } else {
+            tdPen.className = penInfo.isMissing ? "muted" : "mono muted";
+            tdPen.textContent = penInfo.text;
+          }
+          tr.appendChild(tdPen);
+
+          const tdTot = document.createElement("td");
+          tdTot.className = typeof r.total === "number" && Number.isFinite(r.total) ? "mono" : "muted";
+          tdTot.textContent = typeof r.total === "number" && Number.isFinite(r.total) ? r.total.toFixed(3) : "n/a";
+          tr.appendChild(tdTot);
+
+          const tdReason = document.createElement("td");
+          if (r.reason) {
+            tdReason.textContent = r.reason;
+          } else {
+            tdReason.className = "muted";
+            tdReason.textContent = "—";
+          }
+          tr.appendChild(tdReason);
+
+          tbody.appendChild(tr);
+        }
+        table.appendChild(tbody);
+        tableWrap.appendChild(table);
+        explainerBody.appendChild(tableWrap);
+
+        const noteEl = document.createElement("div");
+        noteEl.className = "explainer-note";
+        noteEl.textContent =
+          "Weighted terms shown (total = sum × failure penalty)." +
+          (anyPenalized
+            ? " A ×0.5 failure penalty applies at 3+ recorded failures, which can include infra or gateway pauses as well as bad answers."
+            : "");
+        explainerBody.appendChild(noteEl);
+      }
+
+      async function openTaskDetail(taskId) {
+        selectedTaskId = taskId;
+        detailPanel.classList.remove("hidden");
+        renderKanban(latestTasks);
+        const fallback = latestTasks.find((t) => t.id === taskId);
+        if (fallback) {
+          renderTaskDetailContent(fallback, []);
+        }
+        explainerBody.className = "muted";
+        explainerBody.textContent = "Loading scores...";
+        if (!adminToken) return;
+
+        try {
+          const [detailResp, scoresResp] = await Promise.all([
+            fetch("/tasks/" + encodeURIComponent(String(taskId)), {
+              method: "GET",
+              headers: { "Authorization": "Bearer " + adminToken },
+              cache: "no-store",
+            }),
+            fetch("/tasks/" + encodeURIComponent(String(taskId)) + "/scores", {
+              method: "GET",
+              headers: { "Authorization": "Bearer " + adminToken },
+              cache: "no-store",
+            }).catch(() => null),
+          ]);
+          if (selectedTaskId !== taskId) return;
+          if (detailResp.status === 401) {
+            disconnect("Unauthorized: invalid bearer token.");
+            return;
+          }
+          if (detailResp.status === 403) {
+            disconnect("Forbidden: admin bearer token required.");
+            return;
+          }
+          if (detailResp.ok) {
+            const payload = await detailResp.json();
+            if (selectedTaskId !== taskId) return;
+            if (payload && payload.task) {
+              const detailEvents = Array.isArray(payload.events) ? payload.events : [];
+              taskEventsCache.set(Number(taskId), detailEvents);
+              renderTaskDetailContent(payload.task, detailEvents, payload);
+              renderSwarmPanel(latestModels, latestTasks);
+            }
+          }
+          if (scoresResp && (scoresResp.status === 401 || scoresResp.status === 403)) {
+            disconnect(
+              scoresResp.status === 401
+                ? "Unauthorized: invalid bearer token."
+                : "Forbidden: admin bearer token required."
+            );
+            return;
+          }
+          if (scoresResp && scoresResp.ok) {
+            const sPayload = await scoresResp.json();
+            if (selectedTaskId !== taskId) return;
+            renderScoresExplainer(sPayload);
+          } else {
+            explainerBody.className = "muted";
+            if (!scoresResp || scoresResp.status === 404 || scoresResp.status === 405 || scoresResp.status === 501) {
+              explainerBody.textContent = "n/a (GET /tasks/" + taskId + "/scores not exposed by hub)";
+            } else {
+              explainerBody.textContent = "n/a (HTTP " + scoresResp.status + ")";
+            }
+          }
+        } catch (_err) {
+          if (selectedTaskId === taskId) {
+            explainerBody.className = "muted";
+            explainerBody.textContent = "n/a";
+          }
+        }
+      }
+
+      async function fetchDashboard() {
+        if (!adminToken || inFlight) return;
+        inFlight = true;
+        refreshBtn.disabled = true;
+        try {
+          const [dashResp, statusResp, tasksResp, loungeResp, meetingsResp] = await Promise.all([
+            fetch("/dashboard/data", {
+              method: "GET",
+              headers: { "Authorization": "Bearer " + adminToken },
+              cache: "no-store",
+            }),
+            fetch("/status", {
+              method: "GET",
+              headers: { "Authorization": "Bearer " + adminToken },
+              cache: "no-store",
+            }).catch(() => null),
+            fetch("/tasks?limit=50", {
+              method: "GET",
+              headers: { "Authorization": "Bearer " + adminToken },
+              cache: "no-store",
+            }).catch(() => null),
+            fetch("/lounge", {
+              method: "GET",
+              headers: { "Authorization": "Bearer " + adminToken },
+              cache: "no-store",
+            }).catch(() => null),
+            fetch("/meetings", {
+              method: "GET",
+              headers: { "Authorization": "Bearer " + adminToken },
+              cache: "no-store",
+            }).catch(() => null),
+          ]);
+
+          if (dashResp.status === 401) {
+            disconnect("Unauthorized: invalid bearer token.");
+            return;
+          }
+          if (dashResp.status === 403) {
+            disconnect("Forbidden: admin bearer token required.");
+            return;
+          }
+          if (!dashResp.ok) {
+            showError("Refresh failed (HTTP " + dashResp.status + ") at " + new Date().toLocaleTimeString());
+            return;
+          }
+
+          const data = await dashResp.json();
+          let statusPayload = null;
+          if (statusResp && statusResp.ok) {
+            statusPayload = await statusResp.json().catch(() => null);
+          }
+          let tasksList = Array.isArray(data.recent_tasks) ? data.recent_tasks : [];
+          if (tasksResp && tasksResp.ok) {
+            const tPayload = await tasksResp.json().catch(() => null);
+            if (tPayload && Array.isArray(tPayload.tasks)) {
+              tasksList = tPayload.tasks;
+            }
+          }
+          loungeAvailable = false;
+          loungeSections = [];
+          if (loungeResp && loungeResp.ok) {
+            const lPayload = await loungeResp.json().catch(() => null);
+            if (lPayload && Array.isArray(lPayload.sections)) {
+              loungeAvailable = true;
+              loungeSections = lPayload.sections;
+            }
+          }
+          if (meetingsResp && (meetingsResp.status === 401 || meetingsResp.status === 403)) {
+            disconnect(
+              meetingsResp.status === 401
+                ? "Unauthorized: invalid bearer token."
+                : "Forbidden: admin bearer token required."
+            );
+            return;
+          }
+          meetingsApiLoaded = false;
+          latestMeetings = [];
+          if (meetingsResp && meetingsResp.ok) {
+            const mPayload = await meetingsResp.json().catch(() => null);
+            const list = extractMeetingsList(mPayload);
+            if (list !== null) {
+              meetingsApiLoaded = true;
+              latestMeetings = list;
+              if (
+                selectedMeetingId === null &&
+                latestMeetings.length > 0 &&
+                latestMeetings[0] &&
+                latestMeetings[0].id !== undefined
+              ) {
+                selectedMeetingId = latestMeetings[0].id;
+              }
+            }
+          } else {
+            latestMeetingDetail = null;
+          }
+
+          const statusModels = (statusPayload && statusPayload.models) || {};
+          const dashModels = data.models || {};
+          const mergedModels = {};
+          for (const k of new Set([...Object.keys(statusModels), ...Object.keys(dashModels)])) {
+            mergedModels[k] = Object.assign({}, statusModels[k] || {}, dashModels[k] || {});
+          }
+          latestModels = mergedModels;
+          latestTasks = tasksList;
+
+          clearError();
+          authForm.classList.add("hidden");
+          disconnectedHint.classList.add("hidden");
+          connectedControls.classList.remove("hidden");
+          dashboardContent.classList.remove("hidden");
+
+          renderHealthStrip(Object.assign({}, statusPayload || {}, data));
+          renderModeBadges(data);
+          renderCodingAgents();
+          renderModelCards(latestModels, latestTasks);
+          renderModelsTable(latestModels, data.day);
+          updateModelPickers(latestModels, latestTasks);
+          renderCrewPanel(latestModels, latestTasks);
+          renderMeetingPanel();
+          renderSwarmPanel(latestModels, latestTasks);
+          if (meetingsApiLoaded && selectedMeetingId !== null) {
+            openMeetingDetail(selectedMeetingId);
+          }
+          if (!(document.activeElement && detailPanel.contains(document.activeElement))) {
+            renderKanban(latestTasks);
+          }
+          lastUpdatedEl.textContent = "Updated " + formatTimestamp(data.generated_at);
+        } catch (_err) {
+          showError("Network error while refreshing at " + new Date().toLocaleTimeString());
+        } finally {
+          inFlight = false;
+          refreshBtn.disabled = false;
+        }
+      }
+
+      authForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const entered = tokenInput.value.trim();
+        tokenInput.value = "";
+        if (!entered) {
+          showError("Enter an admin bearer token.");
+          return;
+        }
+        adminToken = entered;
+        stopPolling();
+        fetchDashboard();
+        pollTimer = setInterval(fetchDashboard, REFRESH_INTERVAL_MS);
+      });
+
+      refreshBtn.addEventListener("click", () => fetchDashboard());
+      disconnectBtn.addEventListener("click", () => disconnect(""));
+
+      for (const btn of tabButtons) {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      }
+
+      statusFilter.addEventListener("change", () => renderKanban(latestTasks));
+      modelFilter.addEventListener("change", () => renderKanban(latestTasks));
+      searchFilter.addEventListener("input", () => renderKanban(latestTasks));
+
+      detailCloseBtn.addEventListener("click", () => {
+        selectedTaskId = null;
+        detailPanel.classList.add("hidden");
+        clearChildren(detailBody);
+        explainerBody.textContent = "n/a";
+        renderKanban(latestTasks);
+      });
+
+      postContext.addEventListener("input", () => {
+        postContextVal.textContent = String(postContext.value);
+      });
+
+      postTaskForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!adminToken) return;
+        const title = postTitle.value.trim();
+        if (!title) return;
+
+        const tags = postTags.value
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const needs = { context: Number(postContext.value) };
+        if (postOnly.value) {
+          needs.only = postOnly.value;
+        }
+
+        const body = {
+          title: title,
+          description: postDescription.value.trim(),
+          tags: tags,
+          needs: needs,
+        };
+        const prioRaw = postPriority.value.trim();
+        if (prioRaw !== "") {
+          const prioNum = Number.parseInt(prioRaw, 10);
+          if (!Number.isNaN(prioNum)) {
+            body.priority = prioNum;
+          }
+        }
+        const depsRaw = postDepends.value
+          .split(",")
+          .map((s) => Number.parseInt(s.trim(), 10))
+          .filter((n) => Number.isInteger(n) && n > 0);
+        if (depsRaw.length > 0) {
+          body.depends_on = depsRaw;
+        }
+
+        postSubmitBtn.disabled = true;
+        postFeedback.className = "banner hidden";
+        postFeedback.textContent = "";
+        try {
+          const resp = await fetch("/tasks", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + adminToken,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+            cache: "no-store",
+          });
+          if (resp.status === 401) {
+            disconnect("Unauthorized: invalid bearer token.");
+            return;
+          }
+          if (resp.status === 403) {
+            disconnect("Forbidden: admin bearer token required.");
+            return;
+          }
+          const payload = await resp.json().catch(() => null);
+          if (!resp.ok) {
+            postFeedback.className = "banner banner-err";
+            postFeedback.textContent =
+              "Failed to post task (HTTP " + resp.status + ")" +
+              (payload && payload.detail ? ": " + String(payload.detail) : "");
+            return;
+          }
+          postTaskForm.reset();
+          postContext.value = "0.3";
+          postContextVal.textContent = "0.3";
+          postFeedback.className = "banner banner-ok";
+          postFeedback.textContent = "Posted task #" + String(payload && payload.id ? payload.id : "?");
+          await fetchDashboard();
+          if (payload && payload.id) {
+            switchTab("board");
+            openTaskDetail(payload.id);
+          }
+        } catch (_err) {
+          postFeedback.className = "banner banner-err";
+          postFeedback.textContent = "Network error while posting task.";
+        } finally {
+          postSubmitBtn.disabled = false;
+        }
+      });
+      function parseLoungeEntries(bodyText) {
+        const text = String(bodyText || "").trim();
+        if (!text) return [];
+        const lines = text.split(/\r?\n/);
+        const tsRe = /^_<?(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(?:\s+[A-Z]{2,4})?)>?_$/;
+        const entries = [];
+        let currentStamp = "";
+        let currentLines = [];
+        for (const line of lines) {
+          const m = line.trim().match(tsRe);
+          if (m) {
+            const joined = currentLines.join("\n").trim();
+            if (joined) entries.push({ stamp: currentStamp, text: joined });
+            currentStamp = m[1];
+            currentLines = [];
+          } else {
+            currentLines.push(line);
+          }
+        }
+        const tail = currentLines.join("\n").trim();
+        if (tail) entries.push({ stamp: currentStamp, text: tail });
+        return entries;
+      }
+
+      function parseStampMillis(stamp) {
+        if (!stamp) return 0;
+        const m = String(stamp).match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+        if (!m) return 0;
+        return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) + 8 * 3600 * 1000;
+      }
+
+      function findLoungeSection(member) {
+        const aliases = (member.aliases || [member.id]).map((a) => a.toLowerCase());
+        for (const sec of loungeSections) {
+          const nameLow = String(sec && sec.name ? sec.name : "").trim().toLowerCase();
+          if (!nameLow) continue;
+          const stripped = nameLow.replace(/\s*\([^)]*\)\s*$/, "").trim();
+          if (aliases.includes(nameLow) || aliases.includes(stripped)) {
+            return sec;
+          }
+        }
+        return null;
+      }
+
+      function taskHasCrewTag(task) {
+        const raw = task && task.tags;
+        if (!raw) return false;
+        if (Array.isArray(raw)) {
+          return raw.some((t) => String(t).trim().toLowerCase() === "crew");
+        }
+        const s = String(raw).trim();
+        if (s.startsWith("[")) {
+          try {
+            const arr = JSON.parse(s);
+            if (Array.isArray(arr)) {
+              return arr.some((t) => String(t).trim().toLowerCase() === "crew");
+            }
+          } catch (_e) {}
+        }
+        return s.split(",").map((x) => x.trim().toLowerCase()).includes("crew");
+      }
+
+      function taskTargetsModel(task, modelId) {
+        if (task && task.claimed_by === modelId) return true;
+        const rawNeeds = task && task.needs_json;
+        if (!rawNeeds) return false;
+        try {
+          const parsed = typeof rawNeeds === "string" ? JSON.parse(rawNeeds) : rawNeeds;
+          const only = parsed && (parsed.only || parsed.models);
+          if (typeof only === "string") return only === modelId;
+          if (Array.isArray(only)) return only.includes(modelId);
+        } catch (_e) {}
+        return false;
+      }
+
+      function boardStatusFor(modelId, modelsMap, tasksList) {
+        const busyTask = (tasksList || []).find((t) => t && t.status === "claimed" && t.claimed_by === modelId);
+        if (busyTask) return { text: "busy", cls: "badge-claimed" };
+        const m = modelsMap && modelsMap[modelId];
+        if (m && modelId === "perplexity") return { text: "manual bridge, pinned only", cls: "badge-open" };
+        if (m && m.available) return { text: "live · idle", cls: "badge-ok" };
+        if (m && BRIDGE_MODEL_SET.has(modelId)) return { text: "idle (bridge)", cls: "badge-open" };
+        if (m) return { text: "offline", cls: "badge-warn" };
+        return { text: "n/a · idle", cls: "" };
+      }
+
+      function effectiveBoardCrew(modelsMap) {
+        const roster = [...BOARD_CREW];
+        if (modelsMap && Object.prototype.hasOwnProperty.call(modelsMap, "perplexity")) {
+          if (!roster.some((m) => m.id === "perplexity")) {
+            roster.push({
+              id: "perplexity",
+              label: "perplexity",
+              aliases: ["perplexity", "perplexity (comet)", "comet"],
+            });
+          }
+        }
+        return roster;
+      }
+
+      function updateCrewPickers(boardRoster) {
+        const roster = Array.isArray(boardRoster) ? boardRoster : BOARD_CREW;
+        const authors = [...BUILDER_CREW.map((b) => b.id), ...roster.map((b) => b.id)];
+        const existingAuthors = new Set(Array.from(loungeAuthor.options).map((o) => o.value));
+        const prevAuthor = loungeAuthor.value;
+        for (const a of authors) {
+          if (!existingAuthors.has(a)) {
+            const opt = document.createElement("option");
+            opt.value = a;
+            opt.textContent = a;
+            loungeAuthor.appendChild(opt);
+            existingAuthors.add(a);
+          }
+        }
+        loungeAuthor.value = prevAuthor && existingAuthors.has(prevAuthor) ? prevAuthor : "Kaleb";
+
+        const existingModels = new Set(Array.from(crewTaskModel.options).map((o) => o.value));
+        const prevModel = crewTaskModel.value;
+        for (const b of roster) {
+          if (!existingModels.has(b.id)) {
+            const opt = document.createElement("option");
+            opt.value = b.id;
+            opt.textContent = b.label;
+            crewTaskModel.appendChild(opt);
+            existingModels.add(b.id);
+          }
+        }
+        if (prevModel && existingModels.has(prevModel)) {
+          crewTaskModel.value = prevModel;
+        } else if (roster.length > 0) {
+          crewTaskModel.value = roster[0].id;
+        }
+      }
+
+      function openCrewDetail(member, isBoard, modelsMap, tasksList) {
+        selectedCrewMember = { id: member.id, isBoard: isBoard };
+        crewDetailPanel.classList.remove("hidden");
+        clearChildren(crewDetailBody);
+
+        crewDetailHeading.textContent = member.label + (isBoard ? " (board model)" : " (builder)");
+        if (isBoard) {
+          crewDetailSendBtn.classList.remove("hidden");
+          crewDetailSendBtn.onclick = () => {
+            crewTaskModel.value = member.id;
+            crewTaskTitle.focus();
+          };
+        } else {
+          crewDetailSendBtn.classList.add("hidden");
+          crewDetailSendBtn.onclick = null;
+        }
+
+        const sec = findLoungeSection(member);
+        const entries = sec ? parseLoungeEntries(sec.body) : [];
+        const loungeLbl = document.createElement("div");
+        loungeLbl.className = "detail-label";
+        loungeLbl.textContent = "Lounge History";
+        crewDetailBody.appendChild(loungeLbl);
+
+        if (!loungeAvailable) {
+          const na = document.createElement("div");
+          na.className = "muted";
+          na.style.marginBottom = "12px";
+          na.textContent = "n/a (GET /lounge not exposed by hub yet)";
+          crewDetailBody.appendChild(na);
+        } else if (entries.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "muted";
+          empty.style.marginBottom = "12px";
+          empty.textContent = "No lounge notes yet.";
+          crewDetailBody.appendChild(empty);
+        } else {
+          const list = document.createElement("div");
+          list.className = "crew-feed-list";
+          list.style.marginBottom = "12px";
+          for (const e of entries) {
+            const box = document.createElement("div");
+            box.className = "crew-feed-item";
+            if (e.stamp) {
+              const st = document.createElement("div");
+              st.className = "muted mono";
+              st.style.fontSize = "0.75rem";
+              st.textContent = e.stamp;
+              box.appendChild(st);
+            }
+            const body = document.createElement("div");
+            body.style.whiteSpace = "pre-wrap";
+            body.style.fontSize = "0.84rem";
+            body.textContent = e.text;
+            box.appendChild(body);
+            list.appendChild(box);
+          }
+          crewDetailBody.appendChild(list);
+        }
+
+        if (isBoard) {
+          const m = modelsMap && modelsMap[member.id];
+          const unavailReason = extractUnavailableReason(m);
+          if ((m && !m.available && !BRIDGE_MODEL_SET.has(member.id)) || unavailReason) {
+            const unavailEl = document.createElement("div");
+            unavailEl.className = unavailReason ? "model-unavail-reason" : "model-unavail-reason muted";
+            unavailEl.style.marginBottom = "10px";
+            unavailEl.textContent = "Unavailable reason: " + (unavailReason || "n/a");
+            crewDetailBody.appendChild(unavailEl);
+          }
+
+          const tasksLbl = document.createElement("div");
+          tasksLbl.className = "detail-label";
+          tasksLbl.textContent = "Recent Tasks & Results";
+          crewDetailBody.appendChild(tasksLbl);
+
+          const modelTasks = (tasksList || []).filter((t) => taskTargetsModel(t, member.id)).slice(0, 10);
+          if (modelTasks.length === 0) {
+            const none = document.createElement("div");
+            none.className = "muted";
+            none.textContent = "No recent tasks for " + member.id + ".";
+            crewDetailBody.appendChild(none);
+          } else {
+            const list = document.createElement("div");
+            list.className = "crew-feed-list";
+            for (const t of modelTasks) {
+              const item = document.createElement("div");
+              item.className = "crew-feed-item";
+              const head = document.createElement("div");
+              head.className = "crew-feed-head";
+              const left = document.createElement("span");
+              left.className = "mono";
+              left.textContent = "#" + String(t.id) + " " + String(t.title || "");
+              head.appendChild(left);
+              const tWaitBridge = bridgeWaitingModels(t);
+              const rightBadges = document.createElement("span");
+              rightBadges.className = "controls";
+              rightBadges.appendChild(makeBadge(String(t.status || ""), statusBadgeClass(String(t.status || ""))));
+              if (tWaitBridge.length > 0) {
+                rightBadges.appendChild(makeBadge("waiting on bridge", "badge-warn"));
+              }
+              head.appendChild(rightBadges);
+              item.appendChild(head);
+
+              const res = document.createElement("div");
+              res.className = t.result ? "" : "muted";
+              res.style.whiteSpace = "pre-wrap";
+              res.style.fontSize = "0.83rem";
+              res.textContent = t.result
+                ? String(t.result)
+                : (tWaitBridge.length > 0 ? "(waiting on bridge — has not answered yet)" : "(no result yet)");
+              item.appendChild(res);
+              list.appendChild(item);
+            }
+            crewDetailBody.appendChild(list);
+          }
+        }
+      }
+
+      function renderCrewCardsGroup(container, roster, isBoard, modelsMap, tasksList) {
+        clearChildren(container);
+        for (const member of roster) {
+          const card = document.createElement("div");
+          const isSelected = selectedCrewMember && selectedCrewMember.id === member.id;
+          card.className = "crew-card" + (isSelected ? " selected" : "");
+          card.addEventListener("click", () => {
+            selectedCrewMember = { id: member.id, isBoard: isBoard };
+            renderCrewPanel(modelsMap, tasksList);
+          });
+
+          const head = document.createElement("div");
+          head.className = "crew-card-head";
+          const nameEl = document.createElement("span");
+          nameEl.className = isBoard ? "model-name" : "";
+          nameEl.style.fontWeight = "700";
+          nameEl.textContent = member.label;
+          head.appendChild(nameEl);
+
+          if (isBoard) {
+            const st = boardStatusFor(member.id, modelsMap, tasksList);
+            head.appendChild(makeBadge(st.text, st.cls));
+          } else {
+            head.appendChild(makeBadge("builder", ""));
+          }
+          card.appendChild(head);
+
+          const sec = findLoungeSection(member);
+          const entries = sec ? parseLoungeEntries(sec.body) : [];
+          const latest = entries.length > 0 ? entries[entries.length - 1] : null;
+          const snippet = document.createElement("div");
+          snippet.className = "crew-snippet" + (!loungeAvailable || !latest ? " muted" : "");
+          if (!loungeAvailable) {
+            snippet.textContent = "Lounge note: n/a";
+          } else if (latest) {
+            snippet.textContent = (latest.stamp ? "[" + latest.stamp + "] " : "") + latest.text;
+          } else {
+            snippet.textContent = "No lounge note yet.";
+          }
+          card.appendChild(snippet);
+
+          if (isBoard) {
+            const m = modelsMap && modelsMap[member.id];
+            const unavailReason = extractUnavailableReason(m);
+            if ((m && !m.available && !BRIDGE_MODEL_SET.has(member.id)) || unavailReason) {
+              const reasonLine = document.createElement("div");
+              reasonLine.className = unavailReason ? "model-unavail-reason" : "model-unavail-reason muted";
+              reasonLine.textContent = "Unavailable reason: " + (unavailReason || "n/a");
+              card.appendChild(reasonLine);
+            }
+            const waitingBridgeTasks = (tasksList || []).filter((t) =>
+              bridgeWaitingModels(t).includes(member.id)
+            );
+            if (waitingBridgeTasks.length > 0) {
+              const waitRow = document.createElement("div");
+              waitRow.className = "controls";
+              waitRow.appendChild(makeBadge("waiting on bridge (" + waitingBridgeTasks.length + ")", "badge-warn"));
+              const idsSpan = document.createElement("span");
+              idsSpan.className = "mono muted";
+              idsSpan.style.fontSize = "0.76rem";
+              idsSpan.textContent = waitingBridgeTasks.map((t) => "#" + String(t.id)).join(", ");
+              waitRow.appendChild(idsSpan);
+              card.appendChild(waitRow);
+            }
+            const crewTasks = (tasksList || []).filter(
+              (t) => taskHasCrewTag(t) && taskTargetsModel(t, member.id)
+            );
+            if (crewTasks.length > 0) {
+              const latestCrew = crewTasks[0];
+              const latestWait = bridgeWaitingModels(latestCrew);
+              const statusTag =
+                !latestCrew.result && latestWait.length > 0
+                  ? "waiting on bridge"
+                  : String(latestCrew.status || "");
+              const chip = document.createElement("div");
+              chip.className = "crew-reply-chip";
+              chip.textContent =
+                "#" + String(latestCrew.id) + " [" + statusTag + "] " +
+                (latestCrew.result ? String(latestCrew.result) : String(latestCrew.title || ""));
+              card.appendChild(chip);
+            }
+          }
+
+          container.appendChild(card);
+        }
+      }
+
+      function renderCrewFeed(tasksList) {
+        clearChildren(crewFeedEl);
+        const items = [];
+        for (const sec of loungeSections) {
+          const entries = parseLoungeEntries(sec && sec.body);
+          entries.forEach((e, idx) => {
+            items.push({
+              kind: "lounge",
+              author: String(sec.name || "crew"),
+              stamp: e.stamp || "",
+              sortTs: parseStampMillis(e.stamp) || (idx + 1),
+              title: "",
+              body: e.text,
+            });
+          });
+        }
+        for (const t of tasksList || []) {
+          if (!taskHasCrewTag(t)) continue;
+          const tsSec = Number(t.updated_at || t.claimed_at || 0);
+          const waitBridge = bridgeWaitingModels(t);
+          const statusLabel = waitBridge.length > 0 ? "waiting on bridge" : String(t.status || "");
+          items.push({
+            kind: "task",
+            author: t.claimed_by ? String(t.claimed_by) : (waitBridge.length > 0 ? waitBridge.join(", ") : "crew task"),
+            waitingOnBridge: waitBridge.length > 0,
+            stamp: formatTimestamp(tsSec),
+            sortTs: Number.isFinite(tsSec) ? tsSec * 1000 : 0,
+            title: "#" + String(t.id) + " [" + statusLabel + "] " + String(t.title || ""),
+            body: t.result
+              ? String(t.result)
+              : (waitBridge.length > 0
+                  ? "(waiting on bridge: " + waitBridge.join(", ") + " has not answered yet)"
+                  : (t.description ? String(t.description) : "(pending)")),
+          });
+        }
+
+        if (items.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "muted";
+          empty.textContent = loungeAvailable
+            ? "No lounge notes or crew tasks yet."
+            : "n/a (GET /lounge not exposed by hub yet; no crew-tagged tasks yet)";
+          crewFeedEl.appendChild(empty);
+          return;
+        }
+
+        items.sort((a, b) => b.sortTs - a.sortTs);
+        for (const item of items) {
+          const box = document.createElement("div");
+          box.className = "crew-feed-item";
+
+          const head = document.createElement("div");
+          head.className = "crew-feed-head";
+          const left = document.createElement("div");
+          left.className = "controls";
+          left.appendChild(makeBadge(item.author, item.kind === "lounge" ? "badge-open" : "badge-done"));
+          left.appendChild(makeBadge(item.kind === "lounge" ? "lounge" : "crew task", ""));
+          if (item.waitingOnBridge) {
+            left.appendChild(makeBadge("waiting on bridge", "badge-warn"));
+          }
+          head.appendChild(left);
+
+          const ts = document.createElement("span");
+          ts.className = "muted mono";
+          ts.style.fontSize = "0.75rem";
+          ts.textContent = item.stamp || "—";
+          head.appendChild(ts);
+          box.appendChild(head);
+
+          if (item.title) {
+            const titleEl = document.createElement("div");
+            titleEl.style.fontWeight = "600";
+            titleEl.style.fontSize = "0.85rem";
+            titleEl.textContent = item.title;
+            box.appendChild(titleEl);
+          }
+
+          const bodyEl = document.createElement("div");
+          bodyEl.style.whiteSpace = "pre-wrap";
+          bodyEl.style.fontSize = "0.84rem";
+          bodyEl.textContent = item.body;
+          box.appendChild(bodyEl);
+
+          crewFeedEl.appendChild(box);
+        }
+      }
+
+      function renderCrewPanel(modelsMap, tasksList) {
+        loungeStatusBadge.className = "badge " + (loungeAvailable ? "badge-ok" : "badge-warn");
+        loungeStatusBadge.textContent = loungeAvailable ? "Lounge API: online" : "Lounge API: n/a";
+        const boardRoster = effectiveBoardCrew(modelsMap);
+        updateCrewPickers(boardRoster);
+        renderCrewCardsGroup(crewBoardCards, boardRoster, true, modelsMap, tasksList);
+        renderCrewCardsGroup(crewBuilderCards, BUILDER_CREW, false, modelsMap, tasksList);
+        renderCrewFeed(tasksList);
+        if (selectedCrewMember) {
+          const roster = selectedCrewMember.isBoard ? boardRoster : BUILDER_CREW;
+          const found = roster.find((m) => m.id === selectedCrewMember.id);
+          if (found) {
+            openCrewDetail(found, selectedCrewMember.isBoard, modelsMap, tasksList);
+          }
+        }
+      }
+
+      crewDetailCloseBtn.addEventListener("click", () => {
+        selectedCrewMember = null;
+        crewDetailPanel.classList.add("hidden");
+        clearChildren(crewDetailBody);
+        renderCrewPanel(latestModels, latestTasks);
+      });
+
+      loungeNoteForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!adminToken) return;
+        const author = loungeAuthor.value.trim();
+        const note = loungeNoteText.value.trim();
+        if (!author || !note) return;
+
+        loungeSubmitBtn.disabled = true;
+        loungeFeedback.className = "banner hidden";
+        loungeFeedback.textContent = "";
+        try {
+          const resp = await fetch("/lounge", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + adminToken,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ author: author, note: note }),
+            cache: "no-store",
+          });
+          if (resp.status === 401) {
+            disconnect("Unauthorized: invalid bearer token.");
+            return;
+          }
+          if (resp.status === 403) {
+            disconnect("Forbidden: admin bearer token required.");
+            return;
+          }
+          if (resp.status === 404 || resp.status === 405) {
+            loungeFeedback.className = "banner banner-err";
+            loungeFeedback.textContent = "n/a — POST /lounge is not exposed by the hub yet.";
+            return;
+          }
+          const payload = await resp.json().catch(() => null);
+          if (!resp.ok) {
+            loungeFeedback.className = "banner banner-err";
+            loungeFeedback.textContent =
+              "Failed (HTTP " + resp.status + ")" + (payload && payload.detail ? ": " + String(payload.detail) : "");
+            return;
+          }
+          loungeNoteText.value = "";
+          loungeFeedback.className = "banner banner-ok";
+          loungeFeedback.textContent = "Added lounge note for " + author + ".";
+          if (payload && Array.isArray(payload.sections)) {
+            loungeAvailable = true;
+            loungeSections = payload.sections;
+            renderCrewPanel(latestModels, latestTasks);
+          }
+          await fetchDashboard();
+        } catch (_err) {
+          loungeFeedback.className = "banner banner-err";
+          loungeFeedback.textContent = "Network error while posting lounge note.";
+        } finally {
+          loungeSubmitBtn.disabled = false;
+        }
+      });
+
+      crewTaskForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!adminToken) return;
+        const model = crewTaskModel.value.trim();
+        const title = crewTaskTitle.value.trim();
+        const message = crewTaskMessage.value.trim();
+        if (!model || !title || !message) return;
+
+        crewTaskSubmitBtn.disabled = true;
+        crewTaskFeedback.className = "banner hidden";
+        crewTaskFeedback.textContent = "";
+        try {
+          const resp = await fetch("/tasks", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + adminToken,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              title: title,
+              description: message,
+              tags: ["crew"],
+              needs: { only: [model] },
+            }),
+            cache: "no-store",
+          });
+          if (resp.status === 401) {
+            disconnect("Unauthorized: invalid bearer token.");
+            return;
+          }
+          if (resp.status === 403) {
+            disconnect("Forbidden: admin bearer token required.");
+            return;
+          }
+          const payload = await resp.json().catch(() => null);
+          if (!resp.ok) {
+            crewTaskFeedback.className = "banner banner-err";
+            crewTaskFeedback.textContent =
+              "Failed (HTTP " + resp.status + ")" + (payload && payload.detail ? ": " + String(payload.detail) : "");
+            return;
+          }
+          crewTaskTitle.value = "";
+          crewTaskMessage.value = "";
+          crewTaskFeedback.className = "banner banner-ok";
+          crewTaskFeedback.textContent =
+            "Sent task #" + String(payload && payload.id ? payload.id : "?") + " to " + model + ".";
+          await fetchDashboard();
+        } catch (_err) {
+          crewTaskFeedback.className = "banner banner-err";
+          crewTaskFeedback.textContent = "Network error while sending crew task.";
+        } finally {
+          crewTaskSubmitBtn.disabled = false;
+        }
+      });
+
+      function extractMeetingsList(payload) {
+        if (Array.isArray(payload)) return payload;
+        if (payload && typeof payload === "object" && Array.isArray(payload.meetings)) {
+          return payload.meetings;
+        }
+        return null;
+      }
+
+      function normalizeSpeakersList(raw) {
+        if (Array.isArray(raw)) {
+          return raw.map((s) => String(s || "").trim()).filter(Boolean);
+        }
+        if (typeof raw === "string") {
+          const trimmed = raw.trim();
+          if (!trimmed) return [];
+          if (trimmed.startsWith("[")) {
+            try {
+              const parsed = JSON.parse(trimmed);
+              if (Array.isArray(parsed)) {
+                return parsed.map((s) => String(s || "").trim()).filter(Boolean);
+              }
+            } catch (_e) {}
+          }
+          return trimmed.split(",").map((s) => s.trim()).filter(Boolean);
+        }
+        return [];
+      }
+
+      function normalizeMeetingDetail(payload) {
+        if (!payload || typeof payload !== "object") return null;
+        const meta =
+          payload.meeting && typeof payload.meeting === "object"
+            ? payload.meeting
+            : payload;
+        if (!meta || typeof meta !== "object") return null;
+        const rawTurns = Array.isArray(payload.turns)
+          ? payload.turns
+          : (Array.isArray(meta.turns) ? meta.turns : []);
+        const speakersRaw =
+          meta.speakers !== undefined ? meta.speakers : (meta.speakers_json !== undefined ? meta.speakers_json : payload.speakers);
+        const turns = rawTurns
+          .map((t, idx) => ({
+            idx: idx,
+            round: t && t.round !== undefined && t.round !== null ? Number(t.round) : null,
+            speaker: String((t && t.speaker) || ""),
+            body: String((t && t.body) || ""),
+            created_at: t ? t.created_at : null,
+          }))
+          .sort((a, b) => {
+            const ar = typeof a.round === "number" && Number.isFinite(a.round) ? a.round : Number.MAX_SAFE_INTEGER;
+            const br = typeof b.round === "number" && Number.isFinite(b.round) ? b.round : Number.MAX_SAFE_INTEGER;
+            if (ar !== br) return ar - br;
+            return a.idx - b.idx;
+          });
+        const rawWaiting =
+          meta.waiting_on && typeof meta.waiting_on === "object"
+            ? meta.waiting_on
+            : (payload.waiting_on && typeof payload.waiting_on === "object" ? payload.waiting_on : null);
+        const waitingOn = rawWaiting
+          ? {
+              speaker: String(rawWaiting.speaker || ""),
+              task_id:
+                rawWaiting.task_id !== undefined && rawWaiting.task_id !== null
+                  ? Number(rawWaiting.task_id)
+                  : null,
+              task_status: rawWaiting.task_status ? String(rawWaiting.task_status) : "",
+            }
+          : null;
+        return {
+          id: meta.id !== undefined ? meta.id : payload.id,
+          topic: String(meta.topic || payload.topic || ""),
+          status: String(meta.status || payload.status || ""),
+          speakers: normalizeSpeakersList(speakersRaw),
+          round: meta.round !== undefined ? meta.round : payload.round,
+          max_rounds: meta.max_rounds !== undefined ? meta.max_rounds : payload.max_rounds,
+          waiting_on: waitingOn,
+          turns: turns,
+        };
+      }
+
+      function detectStalledMeeting(meetingObj, tasksList, extraTaskMap) {
+        if (!meetingObj || typeof meetingObj !== "object") return null;
+        if (String(meetingObj.status || "").toLowerCase() === "done") return null;
+        const w = meetingObj.waiting_on;
+        if (!w || typeof w !== "object") return null;
+
+        let taskStatus = w.task_status ? String(w.task_status).trim().toLowerCase() : "";
+        const tid = w.task_id !== undefined && w.task_id !== null ? Number(w.task_id) : null;
+        if (!taskStatus && tid !== null && Number.isFinite(tid)) {
+          const fromList = Array.isArray(tasksList)
+            ? tasksList.find((t) => t && Number(t.id) === tid)
+            : null;
+          if (fromList && fromList.status) {
+            taskStatus = String(fromList.status).trim().toLowerCase();
+          } else if (extraTaskMap && typeof extraTaskMap.get === "function") {
+            const cached = extraTaskMap.get(tid);
+            if (cached && cached.status) {
+              taskStatus = String(cached.status).trim().toLowerCase();
+            }
+          }
+        }
+        if (taskStatus === "failed" || taskStatus === "canceled") {
+          return {
+            speaker: String(w.speaker || "unknown"),
+            task_id: tid,
+            status: taskStatus,
+          };
+        }
+        return null;
+      }
+
+      function parseMeetingTurnSkip(body) {
+        if (typeof body !== "string") return null;
+        if (body === "[skipped: failed]") return { reason: "failed" };
+        if (body === "[skipped: canceled]") return { reason: "canceled" };
+        return null;
+      }
+
+      function analyzeMeetingRounds(detail) {
+        const turns = detail && Array.isArray(detail.turns) ? detail.turns : [];
+        const byRound = new Map();
+        const roundOrder = [];
+        let maxTurnRound = -Infinity;
+        for (const t of turns) {
+          const rKey = typeof t.round === "number" && Number.isFinite(t.round) ? t.round : null;
+          if (rKey !== null && rKey > maxTurnRound) maxTurnRound = rKey;
+          if (!byRound.has(rKey)) {
+            byRound.set(rKey, []);
+            roundOrder.push(rKey);
+          }
+          byRound.get(rKey).push(t);
+        }
+        const meetingDone = String((detail && detail.status) || "").toLowerCase() === "done";
+        const currentRound =
+          detail && typeof detail.round === "number" && Number.isFinite(detail.round) ? detail.round : null;
+        const speakerCount = detail && Array.isArray(detail.speakers) ? detail.speakers.length : 0;
+
+        return roundOrder.map((rKey) => {
+          const rTurns = byRound.get(rKey) || [];
+          const allSkipped = rTurns.length > 0 && rTurns.every((t) => parseMeetingTurnSkip(t.body) !== null);
+          const isFinished =
+            meetingDone ||
+            (rKey !== null && currentRound !== null && rKey < currentRound) ||
+            (rKey !== null && rKey < maxTurnRound) ||
+            (speakerCount > 0 && rTurns.length >= speakerCount);
+          return {
+            round: rKey,
+            turns: rTurns,
+            allSkipped: allSkipped,
+            isFinished: isFinished,
+            noSuccessfulSpeaker: Boolean(isFinished && allSkipped),
+          };
+        });
+      }
+
+      function renderMeetingDetail(detail) {
+        clearChildren(meetingRoomDetailEl);
+        if (!meetingsApiLoaded) {
+          const emptyApi = document.createElement("div");
+          emptyApi.className = "muted";
+          emptyApi.textContent = "meeting API not loaded";
+          meetingRoomDetailEl.appendChild(emptyApi);
+          return;
+        }
+        if (!detail) {
+          const hint = document.createElement("div");
+          hint.className = "muted";
+          hint.textContent =
+            latestMeetings.length === 0
+              ? "No meetings yet."
+              : "Select a meeting to inspect its topic, speaker order, and transcript.";
+          meetingRoomDetailEl.appendChild(hint);
+          return;
+        }
+
+        const topRow = document.createElement("div");
+        topRow.className = "panel-head";
+        const topicEl = document.createElement("div");
+        topicEl.style.fontWeight = "700";
+        topicEl.style.fontSize = "0.96rem";
+        topicEl.textContent =
+          (detail.id !== undefined && detail.id !== null ? "#" + String(detail.id) + " — " : "") +
+          (detail.topic || "(untitled topic)");
+        topRow.appendChild(topicEl);
+
+        const metaBadges = document.createElement("div");
+        metaBadges.className = "controls";
+        if (detail.status) {
+          metaBadges.appendChild(makeBadge(detail.status, statusBadgeClass(detail.status)));
+        }
+        if (detail.round !== undefined && detail.round !== null) {
+          const roundLabel =
+            detail.max_rounds !== undefined && detail.max_rounds !== null
+              ? "round " + String(detail.round) + " / " + String(detail.max_rounds)
+              : "round " + String(detail.round);
+          metaBadges.appendChild(makeBadge(roundLabel, ""));
+        }
+        const stalled = detectStalledMeeting(detail, latestTasks, meetingWaitingTasksCache);
+        const roundGroups = analyzeMeetingRounds(detail);
+        const emptyRounds = roundGroups.filter((rg) => rg.noSuccessfulSpeaker);
+        if (stalled) {
+          metaBadges.appendChild(makeBadge("stalled on " + stalled.speaker, "badge-err"));
+        } else if (detail.waiting_on && detail.waiting_on.speaker && String(detail.status || "").toLowerCase() !== "done") {
+          metaBadges.appendChild(
+            makeBadge(
+              "waiting on " +
+                detail.waiting_on.speaker +
+                (detail.waiting_on.task_id !== null ? " (#" + String(detail.waiting_on.task_id) + ")" : ""),
+              "badge-open"
+            )
+          );
+        }
+        if (emptyRounds.length > 0) {
+          metaBadges.appendChild(
+            makeBadge(
+              emptyRounds.length === 1 ? "1 empty round" : String(emptyRounds.length) + " empty rounds",
+              "badge-warn"
+            )
+          );
+        }
+        topRow.appendChild(metaBadges);
+        meetingRoomDetailEl.appendChild(topRow);
+
+        if (stalled) {
+          const stallBanner = document.createElement("div");
+          stallBanner.className = "banner banner-err";
+          stallBanner.style.marginBottom = "10px";
+          stallBanner.textContent =
+            "Meeting stalled on " +
+            stalled.speaker +
+            " — turn task #" +
+            String(stalled.task_id !== null ? stalled.task_id : "?") +
+            " is " +
+            stalled.status +
+            ".";
+          meetingRoomDetailEl.appendChild(stallBanner);
+        }
+
+        const spLbl = document.createElement("div");
+        spLbl.className = "detail-label";
+        spLbl.textContent = "Speaker Order";
+        meetingRoomDetailEl.appendChild(spLbl);
+
+        const spRow = document.createElement("div");
+        spRow.className = "meeting-speakers-row";
+        if (detail.speakers.length === 0) {
+          const noneSp = document.createElement("span");
+          noneSp.className = "muted";
+          noneSp.style.fontSize = "0.82rem";
+          noneSp.textContent = "n/a";
+          spRow.appendChild(noneSp);
+        } else {
+          detail.speakers.forEach((sp, idx) => {
+            spRow.appendChild(makeBadge(String(idx + 1) + ". " + sp, ""));
+          });
+        }
+        meetingRoomDetailEl.appendChild(spRow);
+
+        const trLbl = document.createElement("div");
+        trLbl.className = "detail-label";
+        trLbl.textContent = "Transcript";
+        meetingRoomDetailEl.appendChild(trLbl);
+
+        if (detail.turns.length === 0) {
+          const emptyTurns = document.createElement("div");
+          emptyTurns.className = "muted";
+          emptyTurns.style.marginTop = "6px";
+          emptyTurns.style.fontSize = "0.84rem";
+          emptyTurns.textContent = "No turns yet — waiting for the first speaker.";
+          meetingRoomDetailEl.appendChild(emptyTurns);
+          return;
+        }
+
+        const turnsWrap = document.createElement("div");
+        turnsWrap.className = "crew-feed-list";
+        turnsWrap.style.marginTop = "6px";
+        for (const rg of roundGroups) {
+          if (rg.noSuccessfulSpeaker) {
+            const emptyBanner = document.createElement("div");
+            emptyBanner.className = "meeting-round-empty";
+            emptyBanner.textContent =
+              "Round " +
+              (rg.round !== null ? String(rg.round) : "—") +
+              ": no successful speaker (all turns skipped)";
+            turnsWrap.appendChild(emptyBanner);
+          }
+          for (const turn of rg.turns) {
+            const skip = parseMeetingTurnSkip(turn.body);
+            const box = document.createElement("div");
+            box.className = skip ? "meeting-turn meeting-turn-skipped" : "meeting-turn";
+
+            const head = document.createElement("div");
+            head.className = "meeting-turn-head";
+            const left = document.createElement("div");
+            left.className = "controls";
+            const roundText =
+              typeof turn.round === "number" && Number.isFinite(turn.round)
+                ? "Round " + String(turn.round)
+                : "Round —";
+            left.appendChild(makeBadge(roundText, "badge-open"));
+            left.appendChild(makeBadge(turn.speaker || "speaker", skip ? "" : "badge-ok"));
+            if (skip) {
+              left.appendChild(
+                makeBadge(
+                  "skipped (" + skip.reason + ")",
+                  skip.reason === "failed" ? "badge-err" : "badge-canceled"
+                )
+              );
+            }
+            head.appendChild(left);
+
+            const ts = document.createElement("span");
+            ts.className = "muted mono";
+            ts.style.fontSize = "0.75rem";
+            ts.textContent = formatTimestamp(turn.created_at);
+            head.appendChild(ts);
+            box.appendChild(head);
+
+            if (skip) {
+              const skipNote = document.createElement("div");
+              skipNote.className = "meeting-turn-skip-note";
+              skipNote.textContent =
+                "Turn skipped — " +
+                (turn.speaker || "speaker") +
+                "'s task " +
+                (skip.reason === "failed" ? "failed" : "was canceled") +
+                " (not spoken).";
+              box.appendChild(skipNote);
+            } else {
+              const body = document.createElement("div");
+              body.className = "meeting-turn-body";
+              body.textContent = turn.body;
+              box.appendChild(body);
+            }
+            turnsWrap.appendChild(box);
+          }
+        }
+        meetingRoomDetailEl.appendChild(turnsWrap);
+      }
+
+      function renderMeetingPanel() {
+        meetingStatusBadge.className = "badge " + (meetingsApiLoaded ? "badge-ok" : "badge-warn");
+        meetingStatusBadge.textContent = meetingsApiLoaded ? "Meeting API: online" : "meeting API not loaded";
+        meetingCountEl.textContent = meetingsApiLoaded ? String(latestMeetings.length) : "0";
+        clearChildren(meetingListEl);
+
+        if (!meetingsApiLoaded) {
+          const empty = document.createElement("div");
+          empty.className = "muted";
+          empty.style.fontSize = "0.84rem";
+          empty.textContent = "meeting API not loaded";
+          meetingListEl.appendChild(empty);
+          renderMeetingDetail(null);
+          return;
+        }
+
+        if (latestMeetings.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "muted";
+          empty.style.fontSize = "0.84rem";
+          empty.textContent = "No meetings yet. Start one above.";
+          meetingListEl.appendChild(empty);
+          renderMeetingDetail(null);
+          return;
+        }
+
+        for (const m of latestMeetings) {
+          const card = document.createElement("div");
+          const isSelected = selectedMeetingId !== null && m && m.id === selectedMeetingId;
+          card.className = "meeting-item" + (isSelected ? " selected" : "");
+          card.addEventListener("click", () => {
+            if (m && m.id !== undefined && m.id !== null) {
+              openMeetingDetail(m.id);
+            }
+          });
+
+          const head = document.createElement("div");
+          head.className = "task-card-top";
+          const idSpan = document.createElement("span");
+          idSpan.className = "mono muted";
+          idSpan.textContent = m && m.id !== undefined ? "#" + String(m.id) : "#?";
+          head.appendChild(idSpan);
+          const itemBadges = document.createElement("span");
+          itemBadges.className = "controls";
+          if (m && m.status) {
+            itemBadges.appendChild(makeBadge(String(m.status), statusBadgeClass(String(m.status))));
+          }
+          const mStalled = detectStalledMeeting(m, latestTasks, meetingWaitingTasksCache);
+          if (mStalled) {
+            itemBadges.appendChild(makeBadge("stalled on " + mStalled.speaker, "badge-err"));
+          }
+          const mNorm = normalizeMeetingDetail(m);
+          if (mNorm && analyzeMeetingRounds(mNorm).some((rg) => rg.noSuccessfulSpeaker)) {
+            itemBadges.appendChild(makeBadge("empty round", "badge-warn"));
+          }
+          head.appendChild(itemBadges);
+          card.appendChild(head);
+
+          const topicEl = document.createElement("div");
+          topicEl.className = "task-card-title";
+          topicEl.textContent = String((m && m.topic) || "(untitled topic)");
+          card.appendChild(topicEl);
+
+          const speakers = normalizeSpeakersList(m && (m.speakers !== undefined ? m.speakers : m && m.speakers_json));
+          const meta = document.createElement("div");
+          meta.className = "task-card-meta";
+          const parts = [];
+          if (m && m.round !== undefined && m.round !== null) {
+            parts.push(
+              m.max_rounds !== undefined && m.max_rounds !== null
+                ? "round " + String(m.round) + "/" + String(m.max_rounds)
+                : "round " + String(m.round)
+            );
+          }
+          if (speakers.length > 0) {
+            parts.push(speakers.join(" → "));
+          }
+          meta.textContent = parts.join(" · ") || "—";
+          card.appendChild(meta);
+
+          meetingListEl.appendChild(card);
+        }
+
+        renderMeetingDetail(latestMeetingDetail);
+      }
+
+      async function openMeetingDetail(meetingId) {
+        selectedMeetingId = meetingId;
+        renderMeetingPanel();
+        if (!adminToken || !meetingsApiLoaded || meetingId === undefined || meetingId === null) return;
+
+        try {
+          const resp = await fetch("/meetings/" + encodeURIComponent(String(meetingId)), {
+            method: "GET",
+            headers: { "Authorization": "Bearer " + adminToken },
+            cache: "no-store",
+          });
+          if (selectedMeetingId !== meetingId) return;
+          if (resp.status === 401) {
+            disconnect("Unauthorized: invalid bearer token.");
+            return;
+          }
+          if (resp.status === 403) {
+            disconnect("Forbidden: admin bearer token required.");
+            return;
+          }
+          if (resp.status === 405 || resp.status === 501) {
+            meetingsApiLoaded = false;
+            latestMeetingDetail = null;
+            renderMeetingPanel();
+            return;
+          }
+          if (resp.status === 404) {
+            latestMeetingDetail = null;
+            renderMeetingPanel();
+            return;
+          }
+          if (!resp.ok) return;
+          const payload = await resp.json().catch(() => null);
+          if (selectedMeetingId !== meetingId) return;
+          latestMeetingDetail = normalizeMeetingDetail(payload);
+          if (
+            latestMeetingDetail &&
+            latestMeetingDetail.waiting_on &&
+            latestMeetingDetail.waiting_on.task_id !== null
+          ) {
+            const wTid = Number(latestMeetingDetail.waiting_on.task_id);
+            const inRecent = latestTasks.some((t) => t && Number(t.id) === wTid);
+            if (!inRecent && !meetingWaitingTasksCache.has(wTid) && Number.isFinite(wTid)) {
+              const tResp = await fetch("/tasks/" + encodeURIComponent(String(wTid)), {
+                method: "GET",
+                headers: { "Authorization": "Bearer " + adminToken },
+                cache: "no-store",
+              }).catch(() => null);
+              if (tResp && (tResp.status === 401 || tResp.status === 403)) {
+                disconnect(
+                  tResp.status === 401
+                    ? "Unauthorized: invalid bearer token."
+                    : "Forbidden: admin bearer token required."
+                );
+                return;
+              }
+              if (tResp && tResp.ok) {
+                const tPayload = await tResp.json().catch(() => null);
+                if (tPayload && tPayload.task) {
+                  meetingWaitingTasksCache.set(wTid, tPayload.task);
+                }
+              }
+            }
+          }
+          if (selectedMeetingId !== meetingId) return;
+          renderMeetingPanel();
+        } catch (_err) {
+          // Keep existing meeting detail visible on transient fetch error.
+        }
+      }
+
+      meetingCreateForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!adminToken) return;
+        const topic = meetingTopic.value.trim();
+        if (!topic) return;
+
+        const body = { topic: topic };
+        const spList = meetingSpeakers.value
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (spList.length > 0) {
+          body.speakers = spList;
+        }
+        const roundsRaw = meetingMaxRounds.value.trim();
+        if (roundsRaw !== "") {
+          const roundsNum = Number.parseInt(roundsRaw, 10);
+          if (Number.isInteger(roundsNum) && roundsNum > 0) {
+            body.max_rounds = roundsNum;
+          }
+        }
+
+        meetingSubmitBtn.disabled = true;
+        meetingFeedback.className = "banner hidden";
+        meetingFeedback.textContent = "";
+        try {
+          const resp = await fetch("/meetings", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + adminToken,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+            cache: "no-store",
+          });
+          if (resp.status === 401) {
+            disconnect("Unauthorized: invalid bearer token.");
+            return;
+          }
+          if (resp.status === 403) {
+            disconnect("Forbidden: admin bearer token required.");
+            return;
+          }
+          if (resp.status === 404 || resp.status === 405 || resp.status === 501) {
+            meetingsApiLoaded = false;
+            latestMeetingDetail = null;
+            renderMeetingPanel();
+            meetingFeedback.className = "banner banner-err";
+            meetingFeedback.textContent = "meeting API not loaded";
+            return;
+          }
+          const payload = await resp.json().catch(() => null);
+          if (!resp.ok) {
+            meetingFeedback.className = "banner banner-err";
+            meetingFeedback.textContent =
+              "Failed (HTTP " + resp.status + ")" + (payload && payload.detail ? ": " + String(payload.detail) : "");
+            return;
+          }
+
+          const normalized = normalizeMeetingDetail(payload);
+          const createdId = normalized && normalized.id !== undefined ? normalized.id : null;
+          meetingTopic.value = "";
+          meetingSpeakers.value = "";
+          meetingMaxRounds.value = "";
+          meetingsApiLoaded = true;
+          if (createdId !== null) {
+            selectedMeetingId = createdId;
+          }
+          if (normalized) {
+            latestMeetingDetail = normalized;
+          }
+          meetingFeedback.className = "banner banner-ok";
+          meetingFeedback.textContent =
+            createdId !== null ? "Started meeting #" + String(createdId) + "." : "Started meeting.";
+          renderMeetingPanel();
+          await fetchDashboard();
+          if (createdId !== null) {
+            await openMeetingDetail(createdId);
+          }
+        } catch (_err) {
+          meetingFeedback.className = "banner banner-err";
+          meetingFeedback.textContent = "Network error while starting meeting.";
+        } finally {
+          meetingSubmitBtn.disabled = false;
+        }
+      });
+
+      function parseTaskTags(task) {
+        const raw = task && task.tags;
+        if (!raw) return [];
+        if (Array.isArray(raw)) {
+          return raw.map((t) => String(t || "").trim().toLowerCase()).filter(Boolean);
+        }
+        const s = String(raw).trim();
+        if (!s) return [];
+        if (s.startsWith("[")) {
+          try {
+            const arr = JSON.parse(s);
+            if (Array.isArray(arr)) {
+              return arr.map((t) => String(t || "").trim().toLowerCase()).filter(Boolean);
+            }
+          } catch (_e) {}
+        }
+        return s.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+      }
+
+      function parseDependsOn(task) {
+        const raw = task && task.depends_on;
+        if (!raw) return [];
+        let items = [];
+        if (Array.isArray(raw)) {
+          items = raw;
+        } else if (typeof raw === "string") {
+          const s = raw.trim();
+          if (!s) return [];
+          if (s.startsWith("[")) {
+            try {
+              const parsed = JSON.parse(s);
+              if (Array.isArray(parsed)) items = parsed;
+            } catch (_e) {}
+          } else {
+            items = s.split(",");
+          }
+        }
+        return items
+          .map((x) => Number.parseInt(String(x).trim(), 10))
+          .filter((n) => Number.isInteger(n) && n > 0);
+      }
+
+      function isSwarmChildMissing(childTask, childStatus) {
+        const st = String(childStatus || (childTask && childTask.status) || "").trim().toLowerCase();
+        if (st === "failed" || st === "canceled") return true;
+        if (st === "done") {
+          const res = childTask && childTask.result !== undefined && childTask.result !== null
+            ? String(childTask.result).trim()
+            : "";
+          return res === "";
+        }
+        return false;
+      }
+
+      function extractSwarmChildPiece(task) {
+        const title = task && task.title ? String(task.title).trim() : "";
+        if (!title) return "";
+        const parenMatch = title.match(/^swarm\s*\(([^)]+)\)\s*:/i);
+        if (parenMatch && parenMatch[1]) {
+          return parenMatch[1].trim();
+        }
+        const bracketMatch = title.match(/^swarm\s*\[([^\]]+)\]\s*:/i);
+        if (bracketMatch && bracketMatch[1]) {
+          return bracketMatch[1].trim();
+        }
+        return "";
+      }
+
+      function tokenizeOverlapWords(text) {
+        const out = new Set();
+        const raw = text !== undefined && text !== null ? String(text).toLowerCase() : "";
+        if (!raw) return out;
+        for (const tok of raw.split(/[^a-z0-9]+/)) {
+          if (tok.length >= 3) {
+            out.add(tok);
+          }
+        }
+        return out;
+      }
+
+      function computeWordOverlap(synthText, childTexts) {
+        const a = tokenizeOverlapWords(synthText);
+        const combined = Array.isArray(childTexts) ? childTexts.join("\n") : String(childTexts || "");
+        const b = tokenizeOverlapWords(combined);
+        let inter = 0;
+        for (const w of a) {
+          if (b.has(w)) inter += 1;
+        }
+        const union = a.size + b.size - inter;
+        if (union === 0) return 0;
+        return inter / union;
+      }
+
+      function extractMissingCitationEvents(eventsList) {
+        if (!Array.isArray(eventsList) || eventsList.length === 0) return null;
+        const matches = eventsList.filter(
+          (e) => e && String(e.kind || "").trim() === "synthesis_missing_citation"
+        );
+        if (matches.length === 0) return null;
+        const missingIds = [];
+        const seen = new Set();
+        let fallbackBody = "";
+        for (const ev of matches) {
+          const raw = ev && ev.body !== undefined && ev.body !== null ? String(ev.body).trim() : "";
+          if (!raw) continue;
+          let parsedIds = [];
+          try {
+            const parsed = JSON.parse(raw);
+            const arr = Array.isArray(parsed && parsed.missing)
+              ? parsed.missing
+              : (Array.isArray(parsed && parsed.missing_ids) ? parsed.missing_ids : null);
+            if (arr) {
+              parsedIds = arr.map((v) => String(v).trim()).filter(Boolean);
+            }
+          } catch (_e) {
+            // non-JSON body; fall back to raw text below
+          }
+          if (parsedIds.length > 0) {
+            for (const id of parsedIds) {
+              if (!seen.has(id)) {
+                seen.add(id);
+                missingIds.push(id);
+              }
+            }
+          } else if (!fallbackBody) {
+            fallbackBody = raw;
+          }
+        }
+        let summary;
+        if (missingIds.length > 0) {
+          const formatted = missingIds.map((id) => (id.startsWith("#") ? id : "#" + id)).join(", ");
+          summary =
+            "Missing citation: synthesis did not name child " +
+            (missingIds.length === 1 ? "task " : "tasks ") +
+            formatted +
+            " (possible buzzword-copy miss).";
+        } else if (fallbackBody) {
+          summary =
+            "Missing citation: synthesis did not name one or more children (" + fallbackBody + ").";
+        } else {
+          summary =
+            "Missing citation: synthesis did not name one or more children (possible buzzword-copy miss).";
+        }
+        return {
+          count: matches.length,
+          missingIds: missingIds,
+          summary: summary,
+        };
+      }
+
+      function extractLowOverlapEvent(eventsList) {
+        if (!Array.isArray(eventsList) || eventsList.length === 0) return null;
+        const match = eventsList.find(
+          (e) => e && String(e.kind || "").trim() === "synthesis_low_overlap"
+        );
+        if (!match) return null;
+        let score = null;
+        const raw = match.body !== undefined && match.body !== null ? String(match.body).trim() : "";
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.score === "number" && Number.isFinite(parsed.score)) {
+              score = parsed.score;
+            }
+          } catch (_e) {}
+        }
+        return {
+          score: score,
+          summary:
+            score !== null
+              ? "Possible off-topic / low word overlap (" +
+                score.toFixed(2) +
+                " < 0.15) — flagged by hub (high overlap is not a quality pass)."
+              : "Possible off-topic / low word overlap (< 0.15) — flagged by hub (high overlap is not a quality pass).",
+        };
+      }
+
+      function groupSwarmRuns(tasksList, eventsByTaskId) {
+        const list = Array.isArray(tasksList) ? tasksList.filter(Boolean) : [];
+        const byId = new Map();
+        for (const t of list) {
+          if (t.id !== undefined && t.id !== null) {
+            byId.set(Number(t.id), t);
+          }
+        }
+        const swarmTasks = list.filter((t) => parseTaskTags(t).includes("swarm"));
+        const syntheses = swarmTasks
+          .filter((t) => parseTaskTags(t).includes("synthesis"))
+          .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+
+        const groupedChildIds = new Set();
+        const runs = [];
+        for (const synth of syntheses) {
+          const depIds = parseDependsOn(synth);
+          const children = depIds.map((cid) => {
+            groupedChildIds.add(cid);
+            const childTask = byId.get(cid) || null;
+            const onlyModels = childTask ? parseOnlyModels(childTask) : [];
+            const modelName =
+              (childTask && childTask.claimed_by ? String(childTask.claimed_by) : "") ||
+              (onlyModels.length > 0 ? onlyModels[0] : "unknown");
+            const childStatus = childTask && childTask.status ? String(childTask.status) : "unknown";
+            return {
+              id: cid,
+              task: childTask,
+              model: modelName,
+              status: childStatus,
+              missing: isSwarmChildMissing(childTask, childStatus),
+              piece: extractSwarmChildPiece(childTask),
+            };
+          });
+          const doneCount = children.filter((c) => c.status === "done").length;
+          const settledCount = children.filter(
+            (c) => c.status === "done" || c.status === "failed" || c.status === "canceled"
+          ).length;
+          const missingCount = children.filter((c) => c.missing).length;
+          const totalCount = children.length;
+          const allChildrenDone = totalCount > 0 && doneCount === totalCount;
+          const allChildrenSettled = totalCount > 0 && settledCount === totalCount;
+          const anyChildBlocked = children.some((c) => c.status === "failed" || c.status === "canceled");
+          const synthStatus = String(synth.status || "");
+          const isWaiting = synthStatus === "open" && !allChildrenSettled;
+          const waitLabel = "waiting on children";
+          const childResults = children
+            .map((c) => (c.task && c.task.result ? String(c.task.result).trim() : ""))
+            .filter(Boolean);
+          const synthText = synth && synth.result ? String(synth.result).trim() : "";
+          const overlapScore =
+            synthText && childResults.length > 0
+              ? computeWordOverlap(synthText, childResults)
+              : null;
+          const lowOverlap = overlapScore !== null && overlapScore < 0.15;
+          const synthEvents = Array.isArray(synth.events)
+            ? synth.events
+            : (eventsByTaskId && typeof eventsByTaskId.get === "function"
+                ? eventsByTaskId.get(Number(synth.id)) || []
+                : []);
+          const missingCitation = extractMissingCitationEvents(synthEvents);
+          runs.push({
+            synthesis: synth,
+            children: children,
+            doneCount: doneCount,
+            settledCount: settledCount,
+            missingCount: missingCount,
+            totalCount: totalCount,
+            allChildrenDone: allChildrenDone,
+            allChildrenSettled: allChildrenSettled,
+            anyChildBlocked: anyChildBlocked,
+            isWaiting: isWaiting,
+            waitLabel: waitLabel,
+            overlapScore: overlapScore,
+            lowOverlap: lowOverlap,
+            missingCitation: missingCitation,
+          });
+        }
+
+        const orphanChildren = swarmTasks
+          .filter((t) => !parseTaskTags(t).includes("synthesis") && !groupedChildIds.has(Number(t.id)))
+          .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+
+        return { runs: runs, orphanChildren: orphanChildren };
+      }
+
+      function updateSwarmModelPicker(modelsMap) {
+        const candidates = effectiveBoardCrew(modelsMap).map((b) => b.id);
+        for (const k of Object.keys(modelsMap || {}).sort()) {
+          if (k !== "stub" && !candidates.includes(k)) {
+            candidates.push(k);
+          }
+        }
+
+        const checkedNow = new Set(
+          Array.from(swarmModelsPicker.querySelectorAll('input[type="checkbox"]:checked')).map((el) => el.value)
+        );
+        clearChildren(swarmModelsPicker);
+        for (const modelName of candidates) {
+          const label = document.createElement("label");
+          label.className = "swarm-model-chip";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.value = modelName;
+          cb.checked = swarmPickerInitialized ? checkedNow.has(modelName) : SWARM_DEFAULT_MODELS.has(modelName);
+          label.appendChild(cb);
+          const span = document.createElement("span");
+          span.className = "mono";
+          span.textContent = modelName;
+          label.appendChild(span);
+          swarmModelsPicker.appendChild(label);
+        }
+        swarmPickerInitialized = true;
+
+        const prevSynth = swarmSynthModel.value || "";
+        clearChildren(swarmSynthModel);
+        const autoOpt = document.createElement("option");
+        autoOpt.value = "";
+        autoOpt.textContent = "Auto (router picks)";
+        swarmSynthModel.appendChild(autoOpt);
+        for (const modelName of candidates) {
+          const opt = document.createElement("option");
+          opt.value = modelName;
+          opt.textContent = modelName;
+          swarmSynthModel.appendChild(opt);
+        }
+        if (prevSynth && candidates.includes(prevSynth)) {
+          swarmSynthModel.value = prevSynth;
+        }
+      }
+
+      function formatSwarmResultPreview(rawResult, maxLines, maxChars) {
+        const lineLimit = typeof maxLines === "number" && maxLines > 0 ? maxLines : 4;
+        const charLimit = typeof maxChars === "number" && maxChars > 0 ? maxChars : 280;
+        const full = rawResult !== undefined && rawResult !== null ? String(rawResult).trim() : "";
+        if (!full) {
+          return { text: "no result yet", fullText: "", isEmpty: true, isLong: false };
+        }
+        const lines = full.split(/\r?\n/);
+        const tooManyLines = lines.length > lineLimit;
+        const clippedLines = tooManyLines ? lines.slice(0, lineLimit).join("\n") : full;
+        const tooManyChars = clippedLines.length > charLimit;
+        if (tooManyLines || tooManyChars) {
+          const preview = (tooManyChars ? clippedLines.slice(0, charLimit) : clippedLines).trimEnd() + "…";
+          return { text: preview, fullText: full, isEmpty: false, isLong: true };
+        }
+        return { text: full, fullText: full, isEmpty: false, isLong: false };
+      }
+
+      function renderSwarmResultBox(rawResult, expandKey) {
+        const info = formatSwarmResultPreview(rawResult);
+        if (info.isEmpty) {
+          const empty = document.createElement("div");
+          empty.className = "swarm-result-empty";
+          empty.textContent = "no result yet";
+          return empty;
+        }
+        const wrap = document.createElement("div");
+        wrap.className = "swarm-result-box";
+
+        const textEl = document.createElement("pre");
+        textEl.className = "swarm-result-text";
+        let expanded = expandedSwarmResults.has(expandKey);
+        textEl.textContent = expanded ? info.fullText : info.text;
+        wrap.appendChild(textEl);
+
+        if (info.isLong) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "secondary swarm-expand-btn";
+          btn.textContent = expanded ? "Show less" : "Show more";
+          btn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            expanded = !expandedSwarmResults.has(expandKey);
+            if (expanded) {
+              expandedSwarmResults.add(expandKey);
+            } else {
+              expandedSwarmResults.delete(expandKey);
+            }
+            textEl.textContent = expanded ? info.fullText : info.text;
+            btn.textContent = expanded ? "Show less" : "Show more";
+          });
+          wrap.appendChild(btn);
+        }
+        return wrap;
+      }
+
+      function renderSwarmPanel(modelsMap, tasksList) {
+        updateSwarmModelPicker(modelsMap);
+        const grouped = groupSwarmRuns(tasksList, taskEventsCache);
+        swarmCountEl.textContent = String(grouped.runs.length);
+        clearChildren(swarmRunsEl);
+
+        if (grouped.runs.length === 0 && grouped.orphanChildren.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "muted";
+          empty.style.fontSize = "0.84rem";
+          empty.textContent = "No swarm runs yet. Pick models and enter a topic above to start one.";
+          swarmRunsEl.appendChild(empty);
+          return;
+        }
+
+        for (const run of grouped.runs) {
+          const card = document.createElement("div");
+          card.className = "swarm-run-card";
+
+          const top = document.createElement("div");
+          top.className = "panel-head";
+          top.style.marginBottom = "0";
+          const titleWrap = document.createElement("div");
+          titleWrap.className = "controls";
+          const idBadge = makeBadge("#" + String(run.synthesis.id ?? "?"), "");
+          titleWrap.appendChild(idBadge);
+          const titleSpan = document.createElement("span");
+          titleSpan.style.fontWeight = "700";
+          titleSpan.textContent = String(run.synthesis.title || "(swarm synthesis)");
+          titleWrap.appendChild(titleSpan);
+          top.appendChild(titleWrap);
+
+          const rightControls = document.createElement("div");
+          rightControls.className = "controls";
+          if (run.missingCount > 0) {
+            rightControls.appendChild(makeBadge(String(run.missingCount) + " missing", "badge-err"));
+          }
+          if (run.isWaiting) {
+            rightControls.appendChild(
+              makeBadge(
+                run.waitLabel + " (" + run.settledCount + "/" + run.totalCount + " settled)",
+                "badge-warn"
+              )
+            );
+          } else {
+            rightControls.appendChild(
+              makeBadge(String(run.synthesis.status || ""), statusBadgeClass(String(run.synthesis.status || "")))
+            );
+          }
+          const inspectBtn = document.createElement("button");
+          inspectBtn.type = "button";
+          inspectBtn.className = "secondary";
+          inspectBtn.textContent = "Inspect";
+          inspectBtn.addEventListener("click", () => {
+            switchTab("board");
+            openTaskDetail(run.synthesis.id);
+          });
+          rightControls.appendChild(inspectBtn);
+          top.appendChild(rightControls);
+          card.appendChild(top);
+
+          const compareGrid = document.createElement("div");
+          compareGrid.className = "swarm-compare-grid";
+
+          const childCol = document.createElement("div");
+          childCol.className = "swarm-col";
+          const chLbl = document.createElement("div");
+          chLbl.className = "detail-label";
+          chLbl.textContent = "Child Results (" + run.doneCount + "/" + run.totalCount + " done)";
+          childCol.appendChild(chLbl);
+
+          const chList = document.createElement("div");
+          chList.className = "swarm-children-list";
+          if (run.children.length === 0) {
+            const noneCh = document.createElement("div");
+            noneCh.className = "muted";
+            noneCh.style.fontSize = "0.82rem";
+            noneCh.textContent = "No child dependencies listed.";
+            chList.appendChild(noneCh);
+          } else {
+            for (const ch of run.children) {
+              const row = document.createElement("div");
+              row.className = "swarm-child-row";
+
+              const head = document.createElement("div");
+              head.className = "swarm-child-head";
+              const left = document.createElement("div");
+              left.className = "controls";
+              const idSpan = document.createElement("span");
+              idSpan.className = "mono muted";
+              idSpan.textContent = "#" + String(ch.id);
+              left.appendChild(idSpan);
+              left.appendChild(makeBadge(ch.model, ""));
+              left.appendChild(makeBadge(ch.status, statusBadgeClass(ch.status)));
+              if (ch.missing) {
+                left.appendChild(makeBadge("missing", "badge-err"));
+              }
+              if (ch.task && bridgeWaitingModels(ch.task).length > 0) {
+                left.appendChild(makeBadge("waiting on bridge", "badge-warn"));
+              }
+              head.appendChild(left);
+
+              if (ch.task) {
+                const chInspectBtn = document.createElement("button");
+                chInspectBtn.type = "button";
+                chInspectBtn.className = "secondary swarm-expand-btn";
+                chInspectBtn.textContent = "Inspect";
+                chInspectBtn.addEventListener("click", () => {
+                  switchTab("board");
+                  openTaskDetail(ch.id);
+                });
+                head.appendChild(chInspectBtn);
+              }
+              row.appendChild(head);
+              if (ch.piece) {
+                const pieceEl = document.createElement("div");
+                pieceEl.className = "swarm-piece";
+                pieceEl.textContent = "Piece: " + ch.piece;
+                row.appendChild(pieceEl);
+              }
+              row.appendChild(renderSwarmResultBox(ch.task ? ch.task.result : null, "child-" + String(ch.id)));
+              chList.appendChild(row);
+            }
+          }
+          childCol.appendChild(chList);
+          compareGrid.appendChild(childCol);
+
+          const synthCol = document.createElement("div");
+          synthCol.className = "swarm-col";
+          const synLbl = document.createElement("div");
+          synLbl.className = "detail-label";
+          synLbl.textContent = "Synthesis";
+          synthCol.appendChild(synLbl);
+
+          const synthBox = document.createElement("div");
+          synthBox.className = "swarm-synth-box";
+          const synthHead = document.createElement("div");
+          synthHead.className = "swarm-child-head";
+          const synthLeft = document.createElement("div");
+          synthLeft.className = "controls";
+          const sIdSpan = document.createElement("span");
+          sIdSpan.className = "mono muted";
+          sIdSpan.textContent = "#" + String(run.synthesis.id ?? "?");
+          synthLeft.appendChild(sIdSpan);
+          const synthOnly = parseOnlyModels(run.synthesis);
+          const synthModelName =
+            (run.synthesis.claimed_by ? String(run.synthesis.claimed_by) : "") ||
+            (synthOnly.length > 0 ? synthOnly[0] : "auto");
+          synthLeft.appendChild(makeBadge(synthModelName, ""));
+          synthLeft.appendChild(
+            makeBadge(String(run.synthesis.status || "open"), statusBadgeClass(String(run.synthesis.status || "open")))
+          );
+          if (run.overlapScore !== null) {
+            const overlapBadge = makeBadge(
+              "overlap: " + run.overlapScore.toFixed(2),
+              run.lowOverlap ? "badge-err" : ""
+            );
+            overlapBadge.title =
+              "Word overlap with children (< 0.15 warns of possible off-topic synthesis; high overlap is not a quality pass)";
+            synthLeft.appendChild(overlapBadge);
+          }
+          if (run.missingCitation) {
+            synthLeft.appendChild(makeBadge("missing citation", "badge-err"));
+          }
+          synthHead.appendChild(synthLeft);
+          synthBox.appendChild(synthHead);
+
+          if (run.lowOverlap) {
+            const warnEl = document.createElement("div");
+            warnEl.className = "swarm-overlap-warn";
+            warnEl.textContent =
+              "Possible off-topic / low word overlap (" +
+              run.overlapScore.toFixed(2) +
+              " < 0.15) — synthesis may have ignored the children (high overlap is not a quality pass).";
+            synthBox.appendChild(warnEl);
+          }
+          if (run.missingCitation) {
+            const citeWarnEl = document.createElement("div");
+            citeWarnEl.className = "swarm-overlap-warn";
+            citeWarnEl.textContent = run.missingCitation.summary;
+            synthBox.appendChild(citeWarnEl);
+          }
+          if (run.isWaiting && !run.synthesis.result) {
+            const waitNote = document.createElement("div");
+            waitNote.className = "muted";
+            waitNote.style.fontSize = "0.82rem";
+            waitNote.textContent =
+              "Waiting until child tasks settle (" + run.settledCount + "/" + run.totalCount + " settled).";
+            synthBox.appendChild(waitNote);
+          }
+          synthBox.appendChild(renderSwarmResultBox(run.synthesis.result, "synth-" + String(run.synthesis.id)));
+          synthCol.appendChild(synthBox);
+          compareGrid.appendChild(synthCol);
+
+          card.appendChild(compareGrid);
+          swarmRunsEl.appendChild(card);
+        }
+
+        if (grouped.orphanChildren.length > 0) {
+          const orphanCard = document.createElement("div");
+          orphanCard.className = "swarm-run-card";
+          const head = document.createElement("div");
+          head.style.fontWeight = "700";
+          head.textContent = "Other Swarm Tasks";
+          orphanCard.appendChild(head);
+          const list = document.createElement("div");
+          list.className = "swarm-children-list";
+          for (const t of grouped.orphanChildren) {
+            const row = document.createElement("div");
+            row.className = "swarm-child-row";
+            const rowHead = document.createElement("div");
+            rowHead.className = "swarm-child-head";
+            const left = document.createElement("div");
+            left.className = "controls";
+            const idEl = document.createElement("span");
+            idEl.className = "mono muted";
+            idEl.textContent = "#" + String(t.id);
+            left.appendChild(idEl);
+            const only = parseOnlyModels(t);
+            left.appendChild(makeBadge(t.claimed_by || only[0] || "auto", ""));
+            left.appendChild(makeBadge(String(t.status || ""), statusBadgeClass(String(t.status || ""))));
+            if (isSwarmChildMissing(t, t.status)) {
+              left.appendChild(makeBadge("missing", "badge-err"));
+            }
+            rowHead.appendChild(left);
+            const titleEl = document.createElement("span");
+            titleEl.textContent = String(t.title || "");
+            rowHead.appendChild(titleEl);
+            row.appendChild(rowHead);
+            const orphanPiece = extractSwarmChildPiece(t);
+            if (orphanPiece) {
+              const pieceEl = document.createElement("div");
+              pieceEl.className = "swarm-piece";
+              pieceEl.textContent = "Piece: " + orphanPiece;
+              row.appendChild(pieceEl);
+            }
+            row.appendChild(renderSwarmResultBox(t.result, "orphan-" + String(t.id)));
+            list.appendChild(row);
+          }
+          orphanCard.appendChild(list);
+          swarmRunsEl.appendChild(orphanCard);
+        }
+      }
+
+      swarmCreateForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!adminToken) return;
+        const topic = swarmTopic.value.trim();
+        const details = swarmDetails.value.trim();
+        const selectedModels = Array.from(
+          swarmModelsPicker.querySelectorAll('input[type="checkbox"]:checked')
+        ).map((el) => el.value);
+        const synthModel = swarmSynthModel.value.trim();
+
+        if (!topic) return;
+        if (selectedModels.length === 0) {
+          swarmFeedback.className = "banner banner-err";
+          swarmFeedback.textContent = "Pick at least one model to run in parallel.";
+          return;
+        }
+
+        swarmSubmitBtn.disabled = true;
+        swarmFeedback.className = "banner hidden";
+        swarmFeedback.textContent = "";
+        try {
+          const childResponses = await Promise.all(
+            selectedModels.map(async (modelName) => {
+              const resp = await fetch("/tasks", {
+                method: "POST",
+                headers: {
+                  "Authorization": "Bearer " + adminToken,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  title: "Swarm: " + topic + " [" + modelName + "]",
+                  description: details ? (topic + "\n\n" + details) : topic,
+                  tags: ["swarm"],
+                  needs: { only: [modelName] },
+                }),
+                cache: "no-store",
+              });
+              const payload = await resp.json().catch(() => null);
+              return { modelName, resp, payload };
+            })
+          );
+
+          for (const item of childResponses) {
+            if (item.resp.status === 401) {
+              disconnect("Unauthorized: invalid bearer token.");
+              return;
+            }
+            if (item.resp.status === 403) {
+              disconnect("Forbidden: admin bearer token required.");
+              return;
+            }
+            if (!item.resp.ok || !item.payload || !item.payload.id) {
+              swarmFeedback.className = "banner banner-err";
+              swarmFeedback.textContent =
+                "Failed posting child task for " + item.modelName + " (HTTP " + item.resp.status + ")" +
+                (item.payload && item.payload.detail ? ": " + String(item.payload.detail) : "");
+              return;
+            }
+          }
+
+          const childIds = childResponses.map((item) => Number(item.payload.id));
+          const childSummary = childResponses
+            .map((item) => "#" + String(item.payload.id) + " (" + item.modelName + ")")
+            .join(", ");
+          const synthDesc =
+            "Synthesize the parallel swarm answers for: " + topic +
+            "\nChild tasks: " + childSummary +
+            (details ? "\n\nAdditional context:\n" + details : "");
+
+          const synthResp = await fetch("/tasks", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + adminToken,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              title: "Swarm synthesis: " + topic,
+              description: synthDesc,
+              tags: ["swarm", "synthesis"],
+              needs: synthModel ? { only: [synthModel] } : {},
+              depends_on: childIds,
+            }),
+            cache: "no-store",
+          });
+          if (synthResp.status === 401) {
+            disconnect("Unauthorized: invalid bearer token.");
+            return;
+          }
+          if (synthResp.status === 403) {
+            disconnect("Forbidden: admin bearer token required.");
+            return;
+          }
+          const synthPayload = await synthResp.json().catch(() => null);
+          if (!synthResp.ok) {
+            swarmFeedback.className = "banner banner-err";
+            swarmFeedback.textContent =
+              "Child tasks created (" + childIds.map((id) => "#" + id).join(", ") +
+              "), but synthesis failed (HTTP " + synthResp.status + ")" +
+              (synthPayload && synthPayload.detail ? ": " + String(synthPayload.detail) : "");
+            await fetchDashboard();
+            return;
+          }
+
+          swarmTopic.value = "";
+          swarmDetails.value = "";
+          swarmFeedback.className = "banner banner-ok";
+          swarmFeedback.textContent =
+            "Started swarm: " + childIds.length + " child tasks (" + childIds.map((id) => "#" + id).join(", ") +
+            ") + synthesis #" + String(synthPayload && synthPayload.id ? synthPayload.id : "?") + " (waiting on children).";
+          await fetchDashboard();
+        } catch (_err) {
+          swarmFeedback.className = "banner banner-err";
+          swarmFeedback.textContent = "Network error while starting swarm.";
+        } finally {
+          swarmSubmitBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

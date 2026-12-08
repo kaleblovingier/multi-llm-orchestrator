@@ -1,0 +1,12 @@
+# Reverse proxy + HTTPS in front of the hub (uvicorn on 127.0.0.1:8000).
+# Replace hub.example.com with your DNS name, or use the instance public IP
+# with a self-signed / internal CA cert (see README).
+
+{$HUB_DOMAIN:hub.example.com} {
+	reverse_proxy 127.0.0.1:8000
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+	}
+}

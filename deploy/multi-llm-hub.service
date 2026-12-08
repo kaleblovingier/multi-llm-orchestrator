@@ -1,0 +1,18 @@
+[Unit]
+Description=Multi-LLM Orchestrator Hub
+After=network.target
+
+[Service]
+Type=simple
+User=hub
+Group=hub
+WorkingDirectory=/opt/multi-llm-orchestrator
+EnvironmentFile=/opt/multi-llm-orchestrator/.env
+Environment=DB_PATH=/var/lib/multi-llm-hub/blackboard.db
+ExecStart=/opt/multi-llm-orchestrator/.venv/bin/uvicorn hub.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
